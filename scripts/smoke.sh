@@ -30,7 +30,7 @@ a uninstall "$PKG" >/dev/null 2>&1 || true   # poprzednia próba miała inny klu
 a install -g "$APK" >/dev/null
 [ -z "$ROLE" ] || a shell cmd role add-role-holder "$ROLE" "$PKG"
 if [ "$APP" = clock ]; then   # tu MainActivity nie przyjmuje wywołań z zewnątrz
-    a shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$PKG" >/dev/null
+    a shell am start -W -n "$PKG/org.fossify.clock.activities.SplashActivity" >/dev/null
 else
     a shell am start -W -n "$PKG/org.fossify.$APP.activities.MainActivity" >/dev/null
 fi
@@ -93,7 +93,8 @@ case $APP in
             --ez android.intent.extra.alarm.SKIP_UI true >/dev/null; sleep 3
         a shell am start -W -a android.intent.action.SHOW_ALARMS -p "$PKG" >/dev/null; sleep 3
         shot alarms; alive "lista alarmów"
-        a shell uiautomator dump /sdcard/u.xml >/dev/null; a shell cat /sdcard/u.xml | grep -q 'text="Proba"' || die "alarmu nie ma na liście"
+        # tykający zegar blokuje uiautomator, więc o alarm pytamy system
+        a shell dumpsys alarm > "$T/alarms"; grep -q "$PKG" "$T/alarms" || die "alarm nie został zaplanowany"
         a shell input keyevent KEYCODE_SLEEP
         now=$(a shell date +%s | tr -d '\r'); sleep $((at > now ? at - now + 6 : 6))
         a shell dumpsys activity activities | grep -E 'ResumedActivity' | grep -q "$PKG/.*AlarmActivity" || die "alarm nie zadzwonił"
