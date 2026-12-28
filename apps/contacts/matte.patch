@@ -1,0 +1,260 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 15989d576abcae3d7fa40a410a5b2447aec35016..943a1e3c8538703343ad2ab2c9332a361cfe2057 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -25,9 +25,10 @@ fun hasSigningVars(): Boolean {
+ 
+ android {
+     compileSdk = project.libs.versions.app.build.compileSDKVersion.get().toInt()
++    buildToolsVersion = "36.0.0"
+ 
+     defaultConfig {
+-        applicationId = project.property("APP_ID").toString()
++        applicationId = project.property("APP_ID").toString() + ".matte"
+         minSdk = project.libs.versions.app.build.minimumSDK.get().toInt()
+         targetSdk = project.libs.versions.app.build.targetSDK.get().toInt()
+         versionName = project.property("VERSION_NAME").toString()
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index a13d169a1281f493ebcc84b1535c03db1e05a5cd..da5cb16a3a7594debb802c76760e9daee8e35f3f 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -34,7 +34,7 @@
+     </queries>
+ 
+     <application
+-        android:name="org.fossify.commons.FossifyApp"
++        android:name=".App"
+         android:allowBackup="true"
+         android:appCategory="social"
+         android:icon="@mipmap/ic_launcher"
+@@ -249,7 +249,7 @@
+ 
+         <provider
+             android:name=".contentproviders.MyContactsContentProvider"
+-            android:authorities="org.fossify.commons.contactsprovider"
++            android:authorities="${applicationId}.contactsprovider"
+             android:exported="true" />
+ 
+         <activity-alias
+diff --git a/app/src/main/kotlin/org/fossify/contacts/activities/InsertOrEditContactActivity.kt b/app/src/main/kotlin/org/fossify/contacts/activities/InsertOrEditContactActivity.kt
+index e634a3e88744d31bc71752a141de314337fa8ef2..d34b3ad36b85e56671ee0b885d73396dfc002934 100644
+--- a/app/src/main/kotlin/org/fossify/contacts/activities/InsertOrEditContactActivity.kt
++++ b/app/src/main/kotlin/org/fossify/contacts/activities/InsertOrEditContactActivity.kt
+@@ -13,6 +13,8 @@ import org.fossify.commons.databinding.BottomTablayoutItemBinding
+ import org.fossify.commons.extensions.*
+ import org.fossify.commons.helpers.*
+ import org.fossify.commons.models.contacts.Contact
++import org.fossify.contacts.helpers.applyMatteSearchStyle
++import org.fossify.contacts.helpers.updateBottomTabItemColors
+ import org.fossify.contacts.R
+ import org.fossify.contacts.adapters.ViewPagerAdapter
+ import org.fossify.contacts.databinding.ActivityInsertEditContactBinding
+@@ -116,6 +118,7 @@ class InsertOrEditContactActivity : SimpleActivity(), RefreshContactsListener {
+ 
+     private fun updateMenuColors() {
+         binding.insertEditMenu.updateColors()
++        binding.insertEditMenu.applyMatteSearchStyle()
+     }
+ 
+     override fun onActivityResult(requestCode: Int, resultCode: Int, resultData: Intent?) {
+diff --git a/app/src/main/kotlin/org/fossify/contacts/activities/MainActivity.kt b/app/src/main/kotlin/org/fossify/contacts/activities/MainActivity.kt
+index d26b748f52c777b9c4314afeb4c07e7e91fc0d5d..3ddde8c6a1898f7d663bc49850409be5605b8d68 100644
+--- a/app/src/main/kotlin/org/fossify/contacts/activities/MainActivity.kt
++++ b/app/src/main/kotlin/org/fossify/contacts/activities/MainActivity.kt
+@@ -20,6 +20,8 @@ import org.fossify.commons.models.FAQItem
+ import org.fossify.commons.models.RadioItem
+ import org.fossify.commons.models.Release
+ import org.fossify.commons.models.contacts.Contact
++import org.fossify.contacts.helpers.applyMatteSearchStyle
++import org.fossify.contacts.helpers.updateBottomTabItemColors
+ import org.fossify.contacts.BuildConfig
+ import org.fossify.contacts.R
+ import org.fossify.contacts.adapters.ViewPagerAdapter
+@@ -235,6 +237,7 @@ class MainActivity : SimpleActivity(), RefreshContactsListener {
+ 
+     private fun updateMenuColors() {
+         binding.mainMenu.updateColors()
++        binding.mainMenu.applyMatteSearchStyle()
+     }
+ 
+     private fun storeStateVariables() {
+diff --git a/app/src/main/kotlin/org/fossify/contacts/activities/ViewContactActivity.kt b/app/src/main/kotlin/org/fossify/contacts/activities/ViewContactActivity.kt
+index d0a7cb70bd36a6f4b47b589c1487e90b20286824..6f0acd9a944aeb03ad5d9fd02d5eeb0854d08017 100644
+--- a/app/src/main/kotlin/org/fossify/contacts/activities/ViewContactActivity.kt
++++ b/app/src/main/kotlin/org/fossify/contacts/activities/ViewContactActivity.kt
+@@ -23,6 +23,7 @@ import org.fossify.commons.extensions.*
+ import org.fossify.commons.helpers.*
+ import org.fossify.commons.models.PhoneNumber
+ import org.fossify.commons.models.contacts.*
++import org.fossify.contacts.helpers.applyMatteStyle
+ import org.fossify.contacts.R
+ import org.fossify.contacts.databinding.*
+ import org.fossify.contacts.dialogs.ChooseSocialDialog
+@@ -241,6 +242,7 @@ class ViewContactActivity : ContactActivity() {
+         binding.contactSendEmail.setOnLongClickListener { toast(org.fossify.commons.R.string.send_email); true; }
+ 
+         updateTextColors(binding.contactScrollview)
++        binding.applyMatteStyle(contact!!)
+         binding.contactToolbar.menu.findItem(R.id.open_with).isVisible = contact?.isPrivate() == false
+     }
+ 
+@@ -279,6 +281,7 @@ class ViewContactActivity : ContactActivity() {
+         setupRingtone()
+         setupOrganization()
+         updateTextColors(binding.contactScrollview)
++        binding.applyMatteStyle(contact!!)
+     }
+ 
+     private fun launchEditContact(contact: Contact, editExactContact: Boolean) {
+diff --git a/app/src/main/kotlin/org/fossify/contacts/adapters/ContactsAdapter.kt b/app/src/main/kotlin/org/fossify/contacts/adapters/ContactsAdapter.kt
+index 162dd040c576e1fae29330d81e3c77f70dfdf4b9..8918c98740d18dac4bc67643e6b7c486db629c23 100644
+--- a/app/src/main/kotlin/org/fossify/contacts/adapters/ContactsAdapter.kt
++++ b/app/src/main/kotlin/org/fossify/contacts/adapters/ContactsAdapter.kt
+@@ -36,6 +36,9 @@ import org.fossify.commons.interfaces.StartReorderDragListener
+ import org.fossify.commons.models.RadioItem
+ import org.fossify.commons.models.contacts.Contact
+ import org.fossify.commons.views.MyRecyclerView
++import org.fossify.contacts.helpers.applyMatteStyle
++import org.fossify.contacts.helpers.refreshFrames
++import org.fossify.contacts.helpers.refreshFramesOnRemoval
+ import org.fossify.contacts.R
+ import org.fossify.contacts.activities.SimpleActivity
+ import org.fossify.contacts.activities.ViewContactActivity
+@@ -79,6 +82,7 @@ class ContactsAdapter(
+ 
+     init {
+         setupDragListener(true)
++        refreshFramesOnRemoval(recyclerView)
+ 
+         if (enableDrag) {
+             touchHelper = ItemTouchHelper(ItemMoveCallback(this, viewType == VIEW_TYPE_GRID))
+@@ -480,6 +484,10 @@ class ContactsAdapter(
+                     setOnTouchListener(null)
+                 }
+             }
++
++            if (viewType != VIEW_TYPE_GRID) {
++                (view as ConstraintLayout).applyMatteStyle(location, textToHighlight.isNotEmpty(), holder.layoutPosition, contactItems.size)
++            }
+         }
+     }
+ 
+@@ -505,5 +513,6 @@ class ContactsAdapter(
+ 
+     override fun onRowClear(myViewHolder: ViewHolder?) {
+         onDragEndListener?.invoke()
++        refreshFrames(recyclerView)
+     }
+ }
+diff --git a/app/src/main/kotlin/org/fossify/contacts/adapters/GroupsAdapter.kt b/app/src/main/kotlin/org/fossify/contacts/adapters/GroupsAdapter.kt
+index 92dc6017579997ef2ef536562b31895940180e57..c6a14482c31f5fcc430c387f3812dbdd840c4bf2 100644
+--- a/app/src/main/kotlin/org/fossify/contacts/adapters/GroupsAdapter.kt
++++ b/app/src/main/kotlin/org/fossify/contacts/adapters/GroupsAdapter.kt
+@@ -17,6 +17,8 @@ import org.fossify.commons.helpers.TAB_GROUPS
+ import org.fossify.commons.helpers.ensureBackgroundThread
+ import org.fossify.commons.models.contacts.Group
+ import org.fossify.commons.views.MyRecyclerView
++import org.fossify.contacts.helpers.applyMatteStyle
++import org.fossify.contacts.helpers.refreshFramesOnRemoval
+ import org.fossify.contacts.R
+ import org.fossify.contacts.activities.SimpleActivity
+ import org.fossify.contacts.databinding.ItemGroupBinding
+@@ -35,6 +37,7 @@ class GroupsAdapter(
+ 
+     init {
+         setupDragListener(true)
++        refreshFramesOnRemoval(recyclerView)
+     }
+ 
+     override fun getActionMenuId() = R.menu.cab_groups
+@@ -76,7 +79,7 @@ class GroupsAdapter(
+     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+         val group = groups[position]
+         holder.bindView(group, true, true) { itemView, layoutPosition ->
+-            setupView(itemView, group)
++            setupView(itemView, group, layoutPosition)
+         }
+         bindViewHolder(holder)
+     }
+@@ -152,7 +155,7 @@ class GroupsAdapter(
+ 
+     private fun getSelectedItems() = groups.filter { selectedKeys.contains(it.id?.toInt()) } as ArrayList<Group>
+ 
+-    private fun setupView(view: View, group: Group) {
++    private fun setupView(view: View, group: Group, position: Int) {
+         ItemGroupBinding.bind(view).apply {
+             groupFrame.isSelected = selectedKeys.contains(group.id!!.toInt())
+             val titleWithCnt = "${group.title} (${group.contactsCount})"
+@@ -172,6 +175,8 @@ class GroupsAdapter(
+             if (showContactThumbnails) {
+                 groupTmb.setImageDrawable(SimpleContactsHelper(activity).getColoredGroupIcon(group.title))
+             }
++
++            applyMatteStyle(textToHighlight.isNotEmpty(), position, groups.size)
+         }
+     }
+ 
+diff --git a/app/src/main/res/layout/activity_group_contacts.xml b/app/src/main/res/layout/activity_group_contacts.xml
+index c9752b20e469af7635ed73c7f733c0f7947bd51d..653494c341b95e128816fabbdc5a671c2040726b 100644
+--- a/app/src/main/res/layout/activity_group_contacts.xml
++++ b/app/src/main/res/layout/activity_group_contacts.xml
+@@ -85,7 +85,8 @@
+             android:layout_gravity="bottom|end"
+             android:layout_margin="@dimen/activity_margin"
+             android:src="@drawable/ic_plus_vector"
+-            app:applyWindowInsets="true" />
++            app:applyWindowInsets="true"
++            app:shapeAppearanceOverlay="@style/MatteFabShape" />
+ 
+     </androidx.coordinatorlayout.widget.CoordinatorLayout>
+ </androidx.coordinatorlayout.widget.CoordinatorLayout>
+diff --git a/app/src/main/res/layout/fragment_layout.xml b/app/src/main/res/layout/fragment_layout.xml
+index a9733f33fac22ae2ad006c766516a9291c5112bf..9327d3d8c36fe6e006ef5a2afa9c2528358bebde 100644
+--- a/app/src/main/res/layout/fragment_layout.xml
++++ b/app/src/main/res/layout/fragment_layout.xml
+@@ -58,6 +58,7 @@
+         android:layout_height="wrap_content"
+         android:layout_gravity="bottom|end"
+         android:layout_margin="@dimen/activity_margin"
+-        android:src="@drawable/ic_plus_vector" />
++        android:src="@drawable/ic_plus_vector"
++        app:shapeAppearanceOverlay="@style/MatteFabShape" />
+ 
+ </merge>
+diff --git a/app/src/main/res/layout/fragment_letters_layout.xml b/app/src/main/res/layout/fragment_letters_layout.xml
+index 56b20ae144661f66d922bf50c9a78e476022b3c6..90ef9050ae6b43cde5c924fbc6559676a08637fa 100644
+--- a/app/src/main/res/layout/fragment_letters_layout.xml
++++ b/app/src/main/res/layout/fragment_letters_layout.xml
+@@ -70,6 +70,7 @@
+         android:layout_height="wrap_content"
+         android:layout_gravity="bottom|end"
+         android:layout_margin="@dimen/activity_margin"
+-        android:src="@drawable/ic_plus_vector" />
++        android:src="@drawable/ic_plus_vector"
++        app:shapeAppearanceOverlay="@style/MatteFabShape" />
+ 
+ </merge>
+diff --git a/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml b/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+index 644bfcc2cdadba884226554b5ea7df3c44d18208..5b101d0132444d6a4a03a33776eef2a1a0157ec7 100644
+--- a/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
++++ b/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+@@ -1,6 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+-    <background android:drawable="@color/color_primary" />
+-    <foreground android:drawable="@drawable/ic_launcher_foreground" />
++    <background android:drawable="@color/matte_background" />
++    <foreground android:drawable="@drawable/ic_matte_foreground" />
+     <monochrome android:drawable="@drawable/ic_launcher_monochrome" />
+ </adaptive-icon>
+diff --git a/app/src/main/res/values/dimens.xml b/app/src/main/res/values/dimens.xml
+index 5fe7180072c39c4ae214469772f7f14524ed42ac..945f98393b1a7038968e57439ddaefc8892a6e00 100644
+--- a/app/src/main/res/values/dimens.xml
++++ b/app/src/main/res/values/dimens.xml
+@@ -4,5 +4,5 @@
+     <dimen name="contact_actions_size">48dp</dimen>
+     <dimen name="contact_icons_size">40dp</dimen>
+     <dimen name="dialpad_button_size">60dp</dimen>
+-    <dimen name="top_contact_image_height">300dp</dimen>
++    <dimen name="top_contact_image_height">240dp</dimen>
+ </resources>

@@ -6,6 +6,7 @@ Nieoficjalne wersje aplikacji [Fossify](https://github.com/FossifyOrg) w stylu m
 |---|---|---|
 | Wiadomości | `apps/messages` | `org.fossify.messages.matte` |
 | Telefon | `apps/phone` | `org.fossify.phone.matte` |
+| Kontakty | `apps/contacts` | `org.fossify.contacts.matte` |
 
 Repozytorium trzyma tylko nasze zmiany. Kod Fossify pobiera się przy budowaniu.
 
@@ -40,14 +41,14 @@ Jeśli któryś krok się nie uda, wydania nie ma, a GitHub wysyła maila. Na te
 
 ## Obtainium na telefonie
 
-Dodaj to samo repozytorium dwa razy, raz na aplikację:
+Dodaj to samo repozytorium osobno dla każdej aplikacji. Zmienia się tylko pierwszy wiersz:
 
-| Ustawienie | Wiadomości | Telefon |
-|---|---|---|
-| Filtruj tytuły wydań (RegEx) | `^Wiadomości` | `^Telefon` |
-| RegEx do wyodrębniania wersji | `[0-9.]+-m[0-9]+` | `[0-9.]+-m[0-9]+` |
-| Używaj starszych wydań w razie błędu | włączone | włączone |
-| Uwzględniaj wersje wstępne | wyłączone | wyłączone |
+| Ustawienie | Wartość |
+|---|---|
+| Filtruj tytuły wydań (RegEx) | `^Wiadomości`, `^Telefon` albo `^Kontakty` |
+| RegEx do wyodrębniania wersji | `[0-9.]+-m[0-9]+` |
+| Używaj starszych wydań w razie błędu | włączone |
+| Uwzględniaj wersje wstępne | wyłączone |
 
 ## Zmiana wyglądu
 
@@ -63,7 +64,7 @@ Potem zwiększ `REV` w `app.conf`, inaczej automat uzna tę wersję za już wyda
 
 Gdy łatki przestaną pasować, `prepare.sh` wskaże pliki z konfliktem w `work/`. Trzeba je poprawić, zbudować i zapisać przez `save.sh`.
 
-Pliki w `common/` są wspólne dla wszystkich aplikacji.
+Pliki w `common/` są wspólne dla wszystkich aplikacji: `kotlin/` to ramki, zakładki, wyszukiwarka i wiersze list, a `files/` to kolory i czcionka. Po ich zmianie zbuduj wszystkie aplikacje i zwiększ `REV` w każdej, w której wygląd się zmienił.
 
 ## Wersje
 

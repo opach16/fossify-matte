@@ -6,20 +6,4 @@
     <string name="matte_results">Results</string>
     <string name="matte_number">Number</string>
     <string name="matte_call">Call</string>
-
-    <color name="matte_background">#121212</color>
-    <color name="matte_surface">#1A1A1A</color>
-    <color name="matte_text">#BEBEBE</color>
-    <color name="matte_accent">#E68E0D</color>
-    <color name="matte_selection">#333333</color>
-    <color name="matte_bright">#EAEAEA</color>
-    <color name="matte_muted">#8A8A8D</color>
-    <color name="matte_line">#333333</color>
-
-    <color name="theme_dark_background_color">@color/matte_background</color>
-    <color name="theme_dark_text_color">@color/matte_text</color>
-    <color name="default_background_color">@color/matte_background</color>
-    <color name="default_text_color">@color/matte_text</color>
-    <color name="default_primary_color">@color/matte_accent</color>
-    <color name="default_accent_color">@color/matte_accent</color>
 </resources>

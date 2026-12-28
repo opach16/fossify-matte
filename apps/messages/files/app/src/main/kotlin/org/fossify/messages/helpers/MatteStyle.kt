@@ -8,7 +8,6 @@ import android.util.TypedValue
 import android.view.ViewGroup
 import android.widget.RelativeLayout
 import android.widget.TextView
-import androidx.core.content.edit
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.recyclerview.widget.RecyclerView
@@ -18,15 +17,8 @@ import org.fossify.commons.extensions.beVisibleIf
 import org.fossify.commons.extensions.getProperBackgroundColor
 import org.fossify.commons.extensions.getProperPrimaryColor
 import org.fossify.commons.extensions.getProperTextColor
-import org.fossify.commons.extensions.getSharedPrefs
 import org.fossify.commons.extensions.getTimeFormat
-import org.fossify.commons.helpers.CUSTOM_FONT_FILE_NAME
-import org.fossify.commons.helpers.CUSTOM_FONT_TYPE
-import org.fossify.commons.helpers.FONT_TYPE_CUSTOM
-import org.fossify.commons.helpers.FONT_TYPE_MONOSPACE
 import org.fossify.commons.helpers.FontHelper
-import org.fossify.commons.helpers.IS_SYSTEM_THEME_ENABLED
-import org.fossify.commons.helpers.letterBackgroundColors
 import org.fossify.commons.views.MySearchMenu
 import org.fossify.messages.R
 import org.fossify.messages.databinding.ItemConversationBinding
@@ -35,7 +27,6 @@ import org.fossify.messages.databinding.LayoutThreadSendMessageHolderBinding
 import org.fossify.messages.models.Conversation
 import org.fossify.messages.models.Message
 import org.fossify.messages.models.ThreadItem
-import java.io.IOException
 import java.time.Instant
 import java.time.ZoneId
 
@@ -43,53 +34,12 @@ import java.time.ZoneId
  * The matte black look of this fork. Everything lives here, so that the upstream files
  * only need one-line calls and stay easy to rebase.
  */
-private const val MATTE_FONT = "CaskaydiaMonoNerdFontMono-Regular.ttf"
-private const val FRAME_PAYLOAD = "frame"
 private const val FRAME_WIDTH_RATIO = 0.88f
-private const val FRAME_PADDING = 12
-private const val FRAME_MARGIN = 10
-private const val FRAME_INNER_MARGIN = 6
-private const val SECTION_GAP = 14
 private const val ROW_MARGIN = 9
 private const val ROW_HEIGHT = 58
-private const val SEARCH_HEIGHT = 46
 private const val MILLIS = 1000L
 private const val DATE_ALPHA = 0.55f
 private const val DATE_SIZE_RATIO = 0.8f
-
-private val matteAvatarColors = listOf(
-    0xFF333333,
-    0xFF46341A,
-    0xFF452B2B,
-    0xFF443C1E,
-    0xFF2F373B,
-)
-
-fun Context.setupMatteStyle() {
-    // used by commons for every letter avatar, including the ones at notifications
-    letterBackgroundColors.clear()
-    letterBackgroundColors.addAll(matteAvatarColors)
-
-    // the defaults are set only once, later changes made by the user in the settings are kept
-    val prefs = getSharedPrefs()
-    if (!prefs.contains(IS_SYSTEM_THEME_ENABLED)) {
-        prefs.edit { putBoolean(IS_SYSTEM_THEME_ENABLED, false) }
-    }
-
-    if (!prefs.contains(CUSTOM_FONT_TYPE)) {
-        val isFontSaved = try {
-            val fontData = assets.open("fonts/$MATTE_FONT").use { it.readBytes() }
-            FontHelper.saveFontData(this, fontData, MATTE_FONT)
-        } catch (_: IOException) {
-            false
-        }
-
-        prefs.edit {
-            putInt(CUSTOM_FONT_TYPE, if (isFontSaved) FONT_TYPE_CUSTOM else FONT_TYPE_MONOSPACE)
-            putString(CUSTOM_FONT_FILE_NAME, if (isFontSaved) MATTE_FONT else "")
-        }
-    }
-}
 
 /** The part of a frame that belongs to a single list item. */
 data class FramePart(
@@ -260,24 +210,7 @@ fun isSameDay(firstSeconds: Int, secondSeconds: Int): Boolean {
 }
 
 fun MySearchMenu.applyMatteStyle() {
-    val frame = FrameDrawable(context, context.getString(org.fossify.commons.R.string.search))
-    binding.searchBarContainer.apply {
-        setPadding(context.dp(FRAME_MARGIN), context.dp(FRAME_INNER_MARGIN), context.dp(FRAME_MARGIN), 0)
-        updateLayoutParams<ViewGroup.LayoutParams> {
-            height = context.dp(SEARCH_HEIGHT) + frame.lineOffset + context.dp(FRAME_INNER_MARGIN)
-        }
-    }
-    binding.toolbarContainer.apply {
-        updateLayoutParams<ViewGroup.LayoutParams> { height = ViewGroup.LayoutParams.MATCH_PARENT }
-        background = frame
-        defaultFocusHighlightEnabled = false
-        setPadding(0, frame.lineOffset, 0, 0)
-    }
-    // these two are centered regardless of the padding
-    arrayOf(binding.topToolbarSearchIcon, binding.topToolbarSearch).forEach {
-        it.translationY = frame.lineOffset / 2f
-    }
-    updateHintText(context.getString(R.string.matte_search_hint))
+    applyMatteSearchStyle()
     requireToolbar().menu.findItem(R.id.new_message)?.icon?.applyColorFilter(context.getProperPrimaryColor())
 }
 
@@ -292,5 +225,3 @@ fun LayoutThreadSendMessageHolderBinding.applyMatteStyle() {
         it.translationY = frame.lineOffset / 2f
     }
 }
-
-private fun Context.dp(value: Int) = (value * resources.displayMetrics.density).toInt()

@@ -22,9 +22,11 @@ overlay() {
 }
 overlay "$ROOT/common/files"
 overlay "$APPDIR/files"
-[ ! -e "$KT" ] || die "Fossify dodało własny plik $KT"
-mkdir -p "$(dirname "$KT")"
-sed "s/@APP@/$APP/g" "$ROOT/common/FrameDrawable.kt" > "$KT"
+mkdir -p "$KT"
+for f in "$ROOT"/common/kotlin/*.kt; do
+    [ ! -e "$KT/$(basename "$f")" ] || die "Fossify dodało własny plik $KT/$(basename "$f")"
+    sed "s/@APP@/$APP/g" "$f" > "$KT/$(basename "$f")"
+done
 
 if ! git apply --3way "$APPDIR/matte.patch"; then
     git diff --name-only --diff-filter=U | sed 's/^/  konflikt: /' >&2

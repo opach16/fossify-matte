@@ -10,7 +10,7 @@ load_app() {
     [ -n "$APP" ] && [ -f "$APPDIR/app.conf" ] || die "nie ma aplikacji '$APP'. Dostępne: $(ls "$ROOT/apps" | xargs)"
     . "$APPDIR/app.conf"
     WORK=$ROOT/work/$APP
-    KT=app/src/main/kotlin/org/fossify/$APP/helpers/FrameDrawable.kt
+    KT=app/src/main/kotlin/org/fossify/$APP/helpers     # tu trafiają common/kotlin/*.kt
 }
 
 # latest_tag: numer najnowszego wydania Fossify (tylko zwykłe wersje X.Y.Z)

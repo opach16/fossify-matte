@@ -28,7 +28,7 @@ mkdir -p "$ROOT/dist"
 a logcat -b crash -c
 a uninstall "$PKG" >/dev/null 2>&1 || true   # poprzednia próba miała inny klucz
 a install -g "$APK" >/dev/null
-a shell cmd role add-role-holder "$ROLE" "$PKG"
+[ -z "$ROLE" ] || a shell cmd role add-role-holder "$ROLE" "$PKG"
 a shell am start -W -n "$PKG/org.fossify.$APP.activities.MainActivity" >/dev/null
 sleep 6; shot start; alive start
 a shell dumpsys activity activities | grep -E 'topResumedActivity|ResumedActivity' | grep -q "$PKG" || die "$NAME: okno się nie otworzyło"
@@ -45,5 +45,21 @@ case $APP in
         shot call; alive "przychodzące połączenie"
         a shell dumpsys telecom | grep -q "$PKG" || die "system nie używa tej aplikacji do połączeń"
         a emu gsm cancel 600100200 >/dev/null; sleep 3; alive "koniec połączenia" ;;
+    contacts)
+        c=content://com.android.contacts
+        a shell content insert --uri $c/raw_contacts --bind account_type:n: --bind account_name:n:
+        id=$(a shell content query --uri $c/raw_contacts --projection _id | sed -n 's/.*_id=\([0-9]*\).*/\1/p' | sort -n | tail -1)
+        [ -n "$id" ] || die "nie udało się dodać kontaktu"
+        d="a shell content insert --uri $c/data --bind raw_contact_id:i:$id --bind mimetype:s:vnd.android.cursor.item"
+        $d/name --bind data1:s:Proba
+        $d/phone_v2 --bind data1:s:600100200 --bind data2:i:2
+        $d/email_v2 --bind data1:s:proba@example.com --bind data2:i:1
+        a shell am force-stop "$PKG"
+        a shell am start -W -n "$PKG/org.fossify.contacts.activities.MainActivity" >/dev/null; sleep 5
+        shot list; alive "lista"
+        cid=$(a shell content query --uri $c/raw_contacts/$id --projection contact_id | sed -n 's/.*contact_id=\([0-9]*\).*/\1/p')
+        a shell am start -W -a android.intent.action.VIEW -d "$c/contacts/$cid" "$PKG" >/dev/null; sleep 5
+        shot card; alive "karta kontaktu"
+        a shell dumpsys activity activities | grep -E 'ResumedActivity' | grep -q "$PKG/.*ViewContactActivity" || die "karta kontaktu się nie otworzyła" ;;
 esac
 echo "$NAME: próba na emulatorze udana"

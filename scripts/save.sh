@@ -9,8 +9,9 @@ N=$(mktemp -d "$APPDIR/.save.XXXX"); trap 'rm -rf "$N"' EXIT
 mkdir "$N/files"
 git diff --binary --full-index HEAD > "$N/matte.patch"
 git ls-files -z --others --exclude-standard | while IFS= read -r -d '' f; do
-    if [ "$f" = "$KT" ]; then
-        sed "s/org\.fossify\.$APP\b/org.fossify.@APP@/g" "$f" > "$ROOT/common/FrameDrawable.kt"
+    k=$(basename "$f")
+    if [ "$f" = "$KT/$k" ] && [ -f "$ROOT/common/kotlin/$k" ]; then
+        sed "s/org\.fossify\.$APP\b/org.fossify.@APP@/g" "$f" > "$N/$k"; mv "$N/$k" "$ROOT/common/kotlin/$k"
     elif [ -f "$ROOT/common/files/$f" ]; then
         cp "$f" "$ROOT/common/files/$f"          # wspólne dla wszystkich aplikacji
     else

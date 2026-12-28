@@ -400,18 +400,3 @@ index dacf1a28a109a24d474e9b0a1602f5cb08fc89e1..70612b90b2441d9e93a5ad1237c9bbd7
      <dimen name="call_status_text_size">20sp</dimen>
  
      <!-- keep these 2 values in dp to avoid scaling -->
-diff --git a/app/src/main/res/values/styles.xml b/app/src/main/res/values/styles.xml
-index e5e257a886935fd480f5602a12292ba8da96e695..d373888f2b1ad27a80498a1a4248383cc070958f 100644
---- a/app/src/main/res/values/styles.xml
-+++ b/app/src/main/res/values/styles.xml
-@@ -2,6 +2,10 @@
- 
-     <style name="AppTheme" parent="AppTheme.Base" />
- 
-+    <style name="MatteFabShape" parent="">
-+        <item name="cornerSize">0dp</item>
-+    </style>
-+
-     <style name="DialpadButtonStyle">
-         <item name="android:background">@drawable/pill_background</item>
-         <item name="android:layout_marginStart">@dimen/small_margin</item>
