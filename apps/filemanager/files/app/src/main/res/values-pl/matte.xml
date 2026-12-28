@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="matte_search_hint">plik lub folder</string>
+    <string name="matte_results">Wyniki</string>
+    <string name="matte_files">Pliki</string>
+    <string name="matte_archive">Archiwum</string>
+</resources>
