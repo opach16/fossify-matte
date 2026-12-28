@@ -1,0 +1,374 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index fed91b1d1c1cc42eaefd4e46350fe606b86b3e40..b0cd92859e85841fc34e88a8ce8bfe87fb9419a5 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -32,7 +32,7 @@ android {
+     compileSdk = project.libs.versions.app.build.compileSDKVersion.get().toInt()
+ 
+     defaultConfig {
+-        applicationId = project.property("APP_ID").toString()
++        applicationId = project.property("APP_ID").toString() + ".matte"
+         minSdk = project.libs.versions.app.build.minimumSDK.get().toInt()
+         targetSdk = project.libs.versions.app.build.targetSDK.get().toInt()
+         versionName = project.property("VERSION_NAME").toString()
+diff --git a/app/src/main/kotlin/org/fossify/messages/App.kt b/app/src/main/kotlin/org/fossify/messages/App.kt
+index d069ccb704f96143924ecc537b171ad7bba4bda4..e4e0a5daa712c1d0f1e3a0d1a625e9a469753e67 100644
+--- a/app/src/main/kotlin/org/fossify/messages/App.kt
++++ b/app/src/main/kotlin/org/fossify/messages/App.kt
+@@ -11,11 +11,13 @@ import org.fossify.commons.helpers.PERMISSION_READ_CONTACTS
+ import org.fossify.commons.helpers.ensureBackgroundThread
+ import org.fossify.messages.extensions.rescheduleAllScheduledMessages
+ import org.fossify.messages.helpers.MessagingCache
++import org.fossify.messages.helpers.setupMatteStyle
+ 
+ class App : FossifyApp() {
+     override val isAppLockFeatureAvailable = true
+ 
+     override fun onCreate() {
++        setupMatteStyle()
+         super.onCreate()
+         if (hasPermission(PERMISSION_READ_CONTACTS)) {
+             listOf(
+diff --git a/app/src/main/kotlin/org/fossify/messages/activities/MainActivity.kt b/app/src/main/kotlin/org/fossify/messages/activities/MainActivity.kt
+index ed15683b79c8a9ed811c2717ffb7a01754d83f44..0b217c7b3946ecc3ebaf6447af822b8c231f7320 100644
+--- a/app/src/main/kotlin/org/fossify/messages/activities/MainActivity.kt
++++ b/app/src/main/kotlin/org/fossify/messages/activities/MainActivity.kt
+@@ -66,6 +66,7 @@ import org.fossify.messages.extensions.messagesDB
+ import org.fossify.messages.helpers.SEARCHED_MESSAGE_ID
+ import org.fossify.messages.helpers.THREAD_ID
+ import org.fossify.messages.helpers.THREAD_TITLE
++import org.fossify.messages.helpers.applyMatteStyle
+ import org.fossify.messages.models.Conversation
+ import org.fossify.messages.models.Events
+ import org.fossify.messages.models.Message
+@@ -177,6 +178,7 @@ class MainActivity : SimpleActivity() {
+ 
+         binding.mainMenu.requireToolbar().setOnMenuItemClickListener { menuItem ->
+             when (menuItem.itemId) {
++                R.id.new_message -> launchNewConversation()
+                 R.id.show_recycle_bin -> launchRecycleBin()
+                 R.id.show_archived -> launchArchivedConversations()
+                 R.id.settings -> launchSettings()
+@@ -212,6 +214,7 @@ class MainActivity : SimpleActivity() {
+ 
+     private fun updateMenuColors() {
+         binding.mainMenu.updateColors()
++        binding.mainMenu.applyMatteStyle()
+     }
+ 
+     private fun loadMessages() {
+diff --git a/app/src/main/kotlin/org/fossify/messages/activities/ThreadActivity.kt b/app/src/main/kotlin/org/fossify/messages/activities/ThreadActivity.kt
+index 371896e4d8c730fc30bdfe36d7b024f789fd7a20..052750c5da1d7785dda3a723b64d4732e16d8802 100644
+--- a/app/src/main/kotlin/org/fossify/messages/activities/ThreadActivity.kt
++++ b/app/src/main/kotlin/org/fossify/messages/activities/ThreadActivity.kt
+@@ -55,6 +55,7 @@ import org.fossify.commons.dialogs.PermissionRequiredDialog
+ import org.fossify.commons.dialogs.RadioGroupDialog
+ import org.fossify.commons.extensions.addBlockedNumber
+ import org.fossify.commons.extensions.applyColorFilter
++import org.fossify.commons.extensions.applyFontToViewRecursively
+ import org.fossify.commons.extensions.beGone
+ import org.fossify.commons.extensions.beVisible
+ import org.fossify.commons.extensions.beVisibleIf
+@@ -155,6 +156,8 @@ import org.fossify.messages.extensions.toSortedMessages
+ import org.fossify.messages.extensions.updateConversationArchivedStatus
+ import org.fossify.messages.extensions.updateLastConversationMessage
+ import org.fossify.messages.extensions.updateScheduledMessagesThreadId
++import org.fossify.messages.helpers.applyMatteStyle
++import org.fossify.messages.helpers.isSameDay
+ import org.fossify.messages.helpers.AudioPlayerManager
+ import org.fossify.messages.helpers.CAPTURE_AUDIO_INTENT
+ import org.fossify.messages.helpers.CAPTURE_PHOTO_INTENT
+@@ -308,7 +311,7 @@ class ThreadActivity : SimpleActivity() {
+         }
+ 
+         val bottomBarColor = getBottomBarColor()
+-        binding.messageHolder.root.setBackgroundColor(bottomBarColor)
++        binding.messageHolder.applyMatteStyle()
+         binding.shortCodeHolder.root.setBackgroundColor(bottomBarColor)
+     }
+ 
+@@ -859,9 +862,9 @@ class ThreadActivity : SimpleActivity() {
+         val textColor = getProperTextColor()
+ 
+         binding.messageHolder.apply {
+-            threadSendMessage.setTextColor(textColor)
++            threadSendMessage.setTextColor(getProperPrimaryColor())
+             threadSendMessage.compoundDrawables.forEach {
+-                it?.applyColorFilter(textColor)
++                it?.applyColorFilter(getProperPrimaryColor())
+             }
+ 
+             confirmManageContacts.applyColorFilter(textColor)
+@@ -1070,6 +1073,7 @@ class ThreadActivity : SimpleActivity() {
+         } else {
+             participants.getThreadTitle()
+         }
++        applyFontToViewRecursively(binding.threadToolbar)
+     }
+ 
+     @SuppressLint("MissingPermission")
+@@ -1327,7 +1331,7 @@ class ThreadActivity : SimpleActivity() {
+     ): Boolean {
+         val isSentFromDifferentKnownSIM =
+             prevSIMId != -1 && message.subscriptionId != -1 && prevSIMId != message.subscriptionId
+-        return message.date - prevDateTime > MIN_DATE_TIME_DIFF_SECS || isSentFromDifferentKnownSIM
++        return !isSameDay(message.date, prevDateTime) || isSentFromDifferentKnownSIM
+     }
+ 
+     @SuppressLint("MissingPermission")
+@@ -2037,7 +2041,7 @@ class ThreadActivity : SimpleActivity() {
+             R.drawable.ic_send_vector
+         }
+         ResourcesCompat.getDrawable(resources, drawableResId, theme)?.apply {
+-            applyColorFilter(getProperTextColor())
++            applyColorFilter(getProperPrimaryColor())
+             binding.messageHolder.threadSendMessage.setCompoundDrawablesWithIntrinsicBounds(
+                 null, this, null, null
+             )
+diff --git a/app/src/main/kotlin/org/fossify/messages/adapters/BaseConversationsAdapter.kt b/app/src/main/kotlin/org/fossify/messages/adapters/BaseConversationsAdapter.kt
+index 2d5c0857a2b8992001a015b3ac2efee6bf85e599..66480a637076f5dfdba932712445a02553135ffa 100644
+--- a/app/src/main/kotlin/org/fossify/messages/adapters/BaseConversationsAdapter.kt
++++ b/app/src/main/kotlin/org/fossify/messages/adapters/BaseConversationsAdapter.kt
+@@ -26,6 +26,11 @@ import org.fossify.messages.activities.SimpleActivity
+ import org.fossify.messages.databinding.ItemConversationBinding
+ import org.fossify.messages.extensions.config
+ import org.fossify.messages.extensions.getAllDrafts
++import org.fossify.messages.helpers.FramePart
++import org.fossify.messages.helpers.applyMatteStyle
++import org.fossify.messages.helpers.notifyFramesChanged
++import org.fossify.messages.helpers.toFrameParts
++import org.fossify.messages.helpers.unreadFirst
+ import org.fossify.messages.models.Conversation
+ 
+ @Suppress("LeakingThis")
+@@ -46,6 +51,7 @@ abstract class BaseConversationsAdapter(
+     private var drafts = HashMap<Long, String>()
+ 
+     private var recyclerViewState: Parcelable? = null
++    private var frameParts = emptyMap<Long, FramePart>()
+ 
+     init {
+         setupDragListener(true)
+@@ -73,7 +79,7 @@ abstract class BaseConversationsAdapter(
+         commitCallback: (() -> Unit)? = null,
+     ) {
+         saveRecyclerViewState()
+-        submitList(newConversations.toList(), commitCallback)
++        submitList(newConversations.unreadFirst(), commitCallback)
+     }
+ 
+     @SuppressLint("NotifyDataSetChanged")
+@@ -90,6 +96,13 @@ abstract class BaseConversationsAdapter(
+         }
+     }
+ 
++    override fun onCurrentListChanged(previousList: List<Conversation>, currentList: List<Conversation>) {
++        super.onCurrentListChanged(previousList, currentList)
++        val oldParts = frameParts
++        frameParts = currentList.toFrameParts(activity)
++        notifyFramesChanged(currentList, oldParts, frameParts) { it.threadId }
++    }
++
+     override fun getSelectableItemCount() = itemCount
+ 
+     protected fun getSelectedItems() = currentList.filter {
+@@ -205,6 +218,7 @@ abstract class BaseConversationsAdapter(
+                 placeholderName = conversation.title,
+                 placeholderImage = placeholder
+             )
++            applyMatteStyle(conversation, frameParts[conversation.threadId] ?: FramePart(""))
+         }
+     }
+ 
+diff --git a/app/src/main/kotlin/org/fossify/messages/adapters/ThreadAdapter.kt b/app/src/main/kotlin/org/fossify/messages/adapters/ThreadAdapter.kt
+index f7634bc0644870e07fb972c76d33f13a601c8ad4..6c6dce33d4a71dda0b76f7f1a665ccbc481db708 100644
+--- a/app/src/main/kotlin/org/fossify/messages/adapters/ThreadAdapter.kt
++++ b/app/src/main/kotlin/org/fossify/messages/adapters/ThreadAdapter.kt
+@@ -83,6 +83,11 @@ import org.fossify.messages.helpers.generateStableId
+ import org.fossify.messages.helpers.setupAudio
+ import org.fossify.messages.helpers.setupDocumentPreview
+ import org.fossify.messages.helpers.setupVCardPreview
++import org.fossify.messages.helpers.applyMatteDateStyle
++import org.fossify.messages.helpers.applyMatteStyle
++import org.fossify.messages.helpers.FramePart
++import org.fossify.messages.helpers.notifyFramesChanged
++import org.fossify.messages.helpers.toMessageFrameParts
+ import org.fossify.messages.models.Attachment
+ import org.fossify.messages.models.Message
+ import org.fossify.messages.models.ThreadItem
+@@ -100,6 +105,7 @@ class ThreadAdapter(
+     val deleteMessages: (messages: List<Message>, toRecycleBin: Boolean, fromRecycleBin: Boolean) -> Unit
+ ) : MyRecyclerViewListAdapter<ThreadItem>(activity, recyclerView, ThreadItemDiffCallback(), itemClick) {
+     private var fontSize = activity.getTextSize()
++    private var frameParts = emptyMap<Long, FramePart>()
+ 
+     @SuppressLint("MissingPermission")
+     private val hasMultipleSIMCards = (activity.subscriptionManagerCompat().activeSubscriptionInfoList?.size ?: 0) > 1
+@@ -200,6 +206,13 @@ class ThreadAdapter(
+         bindViewHolder(holder)
+     }
+ 
++    override fun onCurrentListChanged(previousList: List<ThreadItem>, currentList: List<ThreadItem>) {
++        super.onCurrentListChanged(previousList, currentList)
++        val oldParts = frameParts
++        frameParts = currentList.toMessageFrameParts(activity)
++        notifyFramesChanged(currentList, oldParts, frameParts) { (it as? Message)?.getStableId() }
++    }
++
+     override fun getItemId(position: Int): Long {
+         return when (val item = getItem(position)) {
+             is Message -> item.getStableId()
+@@ -388,6 +401,7 @@ class ThreadAdapter(
+             } else {
+                 setupSentMessageView(messageBinding = this, message = message)
+             }
++            applyMatteStyle(message, frameParts[message.getStableId()] ?: FramePart(""), activity.usableScreenSize.x)
+ 
+             threadMessageAttachmentsHolder.removeAllViews()
+             if (message.attachment?.attachments?.isNotEmpty() == true) {
+@@ -614,6 +628,7 @@ class ThreadAdapter(
+                 setTextSize(TypedValue.COMPLEX_UNIT_PX, fontSize)
+             }
+             threadDateTime.setTextColor(textColor)
++            threadDateTime.applyMatteDateStyle(dateTime.date)
+ 
+             threadSimIcon.beVisibleIf(hasMultipleSIMCards)
+             threadSimNumber.beVisibleIf(hasMultipleSIMCards)
+diff --git a/app/src/main/res/layout/activity_main.xml b/app/src/main/res/layout/activity_main.xml
+index f70ffdd20e4a93c32e84617fd48dee0ac24a4d8a..111e5ce495c1f6d2d6aff2a1e8444b8857026100 100644
+--- a/app/src/main/res/layout/activity_main.xml
++++ b/app/src/main/res/layout/activity_main.xml
+@@ -143,6 +143,7 @@
+         android:layout_gravity="bottom|end"
+         android:layout_margin="@dimen/activity_margin"
+         android:src="@drawable/ic_plus_vector"
++        android:visibility="gone"
+         app:applyWindowInsets="true" />
+ 
+ </androidx.coordinatorlayout.widget.CoordinatorLayout>
+diff --git a/app/src/main/res/layout/item_conversation.xml b/app/src/main/res/layout/item_conversation.xml
+index 385e2d9b2057de931e67aa35134615c2a417ed5d..3585fb8224596a80dd6b33dad195f51d5e260051 100644
+--- a/app/src/main/res/layout/item_conversation.xml
++++ b/app/src/main/res/layout/item_conversation.xml
+@@ -103,7 +103,7 @@
+         android:id="@+id/unread_count_badge"
+         android:layout_width="@dimen/small_icon_size"
+         android:layout_height="@dimen/small_icon_size"
+-        android:background="@drawable/circle_background"
++        android:background="@drawable/badge_background"
+         android:gravity="center"
+         android:textSize="@dimen/list_tertiary_text_size"
+         android:visibility="gone"
+diff --git a/app/src/main/res/layout/item_message.xml b/app/src/main/res/layout/item_message.xml
+index a57c387f5b5e8aac5763f9d8ccb21a678b06c558..07b0886f3ece2ebd6c2a9bc4a3a1ef76472e65cf 100644
+--- a/app/src/main/res/layout/item_message.xml
++++ b/app/src/main/res/layout/item_message.xml
+@@ -5,7 +5,6 @@
+     android:id="@+id/thread_message_holder"
+     android:layout_width="match_parent"
+     android:layout_height="wrap_content"
+-    android:layout_marginTop="@dimen/small_margin"
+     android:foreground="@drawable/selector"
+     android:paddingHorizontal="@dimen/activity_margin">
+ 
+diff --git a/app/src/main/res/layout/layout_thread_send_message_holder.xml b/app/src/main/res/layout/layout_thread_send_message_holder.xml
+index f09af48d23163477b908aa1a56550a19c93b48ac..e2a0e919221906d3b0238212146f8fbcf3bd205f 100644
+--- a/app/src/main/res/layout/layout_thread_send_message_holder.xml
++++ b/app/src/main/res/layout/layout_thread_send_message_holder.xml
+@@ -91,7 +91,7 @@
+         android:id="@+id/thread_add_attachment"
+         android:layout_width="@dimen/normal_icon_size"
+         android:layout_height="@dimen/normal_icon_size"
+-        android:layout_marginStart="@dimen/small_margin"
++        android:layout_marginStart="@dimen/normal_margin"
+         android:alpha="0.9"
+         android:background="?selectableItemBackgroundBorderless"
+         android:contentDescription="@string/attachment"
+@@ -101,6 +101,17 @@
+         app:layout_constraintStart_toStartOf="parent"
+         app:layout_constraintTop_toTopOf="@+id/thread_type_message" />
+ 
++    <View
++        android:id="@+id/message_field_background"
++        android:layout_width="0dp"
++        android:layout_height="0dp"
++        android:layout_marginHorizontal="10dp"
++        android:importantForAccessibility="no"
++        app:layout_constraintBottom_toBottomOf="@+id/thread_type_message"
++        app:layout_constraintEnd_toEndOf="parent"
++        app:layout_constraintStart_toStartOf="parent"
++        app:layout_constraintTop_toTopOf="@+id/thread_type_message" />
++
+     <org.fossify.commons.views.MyEditText
+         android:id="@+id/thread_type_message"
+         android:layout_width="0dp"
+@@ -113,6 +124,10 @@
+         android:inputType="textCapSentences|textMultiLine"
+         android:minHeight="@dimen/normal_icon_size"
+         android:maxLines="8"
++        android:layout_marginBottom="@dimen/medium_margin"
++        android:paddingHorizontal="@dimen/small_margin"
++        android:paddingVertical="@dimen/normal_margin"
++        android:textCursorDrawable="@drawable/message_cursor"
+         app:layout_constraintBottom_toTopOf="@+id/attachment_picker_divider"
+         app:layout_constraintEnd_toStartOf="@id/thread_select_sim_icon"
+         app:layout_constraintStart_toEndOf="@+id/thread_add_attachment" />
+@@ -169,7 +184,7 @@
+         android:id="@+id/thread_send_message"
+         android:layout_width="@dimen/normal_icon_size"
+         android:layout_height="@dimen/normal_icon_size"
+-        android:layout_marginEnd="@dimen/small_margin"
++        android:layout_marginEnd="@dimen/normal_margin"
+         android:alpha="0.4"
+         android:background="?selectableItemBackgroundBorderless"
+         android:clickable="false"
+@@ -188,7 +203,7 @@
+         android:layout_height="@dimen/divider_height"
+         android:layout_alignParentStart="true"
+         android:layout_alignParentEnd="true"
+-        android:background="@color/divider_grey"
++        android:background="@android:color/transparent"
+         android:importantForAccessibility="no"
+         app:layout_constraintBottom_toTopOf="@id/attachment_picker_holder" />
+ 
+diff --git a/app/src/main/res/menu/menu_main.xml b/app/src/main/res/menu/menu_main.xml
+index 2ff1424bd489dee606e51a97a5e30bbdde19ea76..ed8053c328fc0a0318094f8e4456095994dc9dea 100644
+--- a/app/src/main/res/menu/menu_main.xml
++++ b/app/src/main/res/menu/menu_main.xml
+@@ -3,6 +3,11 @@
+     xmlns:app="http://schemas.android.com/apk/res-auto"
+     xmlns:tools="http://schemas.android.com/tools"
+     tools:ignore="AppCompatResource,AlwaysShowAction">
++    <item
++        android:id="@+id/new_message"
++        android:icon="@drawable/ic_plus_vector"
++        android:title="@string/matte_new_message"
++        app:showAsAction="always" />
+     <item
+         android:id="@+id/show_recycle_bin"
+         android:showAsAction="never"
+diff --git a/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml b/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+index 644bfcc2cdadba884226554b5ea7df3c44d18208..5b101d0132444d6a4a03a33776eef2a1a0157ec7 100644
+--- a/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
++++ b/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+@@ -1,6 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+-    <background android:drawable="@color/color_primary" />
+-    <foreground android:drawable="@drawable/ic_launcher_foreground" />
++    <background android:drawable="@color/matte_background" />
++    <foreground android:drawable="@drawable/ic_matte_foreground" />
+     <monochrome android:drawable="@drawable/ic_launcher_monochrome" />
+ </adaptive-icon>
+diff --git a/app/src/main/res/values/styles.xml b/app/src/main/res/values/styles.xml
+index 6767789e0bbea6f6446636c44f0c358df8ffc398..9a71c0d58b860e0027d2a0d8d0ff42156fce3fe9 100644
+--- a/app/src/main/res/values/styles.xml
++++ b/app/src/main/res/values/styles.xml
+@@ -4,6 +4,6 @@
+ 
+     <style name="roundedImageView" parent="">
+         <item name="cornerFamily">rounded</item>
+-        <item name="cornerSize">@dimen/normal_margin</item>
++        <item name="cornerSize">0dp</item>
+     </style>
+ </resources>

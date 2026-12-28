@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="matte_new">Nowe</string>
+    <string name="matte_earlier">Wcześniejsze</string>
+    <string name="matte_conversations">Rozmowy</string>
+    <string name="matte_message">Wiadomość</string>
+    <string name="matte_search_hint">nazwa lub treść</string>
+    <string name="matte_me">ja</string>
+    <string name="matte_new_message">Nowa wiadomość</string>
+</resources>

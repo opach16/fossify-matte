@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Keeps the "System default" theme matte too, instead of using the wallpaper colors. -->
+<resources>
+    <color name="you_status_bar_color">@color/matte_background</color>
+    <color name="you_contextual_status_bar_color">@color/matte_surface</color>
+    <color name="you_background_color">@color/matte_background</color>
+    <color name="you_bottom_bar_color">@color/matte_surface</color>
+    <color name="you_neutral_text_color">@color/matte_text</color>
+    <color name="you_primary_color">@color/matte_accent</color>
+    <color name="you_primary_dark_color">@color/matte_accent</color>
+    <color name="you_dialog_background_color">@color/matte_surface</color>
+    <color name="you_surface_color">@color/matte_surface</color>
+    <color name="you_selected_item_background_color">@color/matte_surface</color>
+    <color name="you_ripple_color">@color/matte_selection</color>
+</resources>

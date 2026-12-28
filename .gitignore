@@ -1,0 +1,10 @@
+# zakodowany klucz podpisu, nigdy nie wysyłać
+/file
+*.b64
+*.base64
+/work/
+/dist/
+*.jks
+*.keystore
+keystore.properties
+local.properties
