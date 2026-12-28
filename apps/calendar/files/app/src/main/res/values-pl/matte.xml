@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="matte_search_hint">wydarzenie</string>
+    <string name="matte_week">tydz. %d</string>
+    <string name="matte_when">Kiedy</string>
+    <string name="matte_attendees">Uczestnicy</string>
+    <string name="matte_visibility">Widoczność</string>
+    <string name="matte_availability">Dostępność</string>
+    <string name="matte_calendar">Kalendarz</string>
+    <string name="matte_status">Status</string>
+</resources>

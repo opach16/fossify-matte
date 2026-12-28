@@ -1,0 +1,547 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index dfd9f150751525864f1386d93a364ac003919343..9cfd76dd1cdde2c191cc029a6e30f5735ede6afa 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -29,9 +29,10 @@ base {
+ 
+ android {
+     compileSdk = project.libs.versions.app.build.compileSDKVersion.get().toInt()
++    buildToolsVersion = "36.0.0"
+ 
+     defaultConfig {
+-        applicationId = project.property("APP_ID").toString()
++        applicationId = project.property("APP_ID").toString() + ".matte"
+         minSdk = project.libs.versions.app.build.minimumSDK.get().toInt()
+         targetSdk = project.libs.versions.app.build.targetSDK.get().toInt()
+         versionCode = project.property("VERSION_CODE").toString().toInt()
+diff --git a/app/src/main/kotlin/org/fossify/calendar/App.kt b/app/src/main/kotlin/org/fossify/calendar/App.kt
+index dd73ff6bdf3bf3df80a364d195c9d068d561e953..f62195ff16dc558b79c76f744290726c25d9fbf6 100644
+--- a/app/src/main/kotlin/org/fossify/calendar/App.kt
++++ b/app/src/main/kotlin/org/fossify/calendar/App.kt
+@@ -1,11 +1,13 @@
+ package org.fossify.calendar
+ 
++import org.fossify.calendar.helpers.setupMatteCalendar
+ import org.fossify.calendar.extensions.hasDummyAlarm
+ import org.fossify.calendar.jobs.AppStartupWorker
+ import org.fossify.commons.FossifyApp
+ 
+ class App : FossifyApp() {
+     override fun onCreate() {
++        setupMatteCalendar()
+         super.onCreate()
+         if (!hasDummyAlarm()) {
+             AppStartupWorker.start(this)
+diff --git a/app/src/main/kotlin/org/fossify/calendar/activities/EventActivity.kt b/app/src/main/kotlin/org/fossify/calendar/activities/EventActivity.kt
+index 9bdecd7b62724a12a3b7cec0f4381da01fe8ec6b..f69574e041b8b48298e29f405ba546b9c993fed1 100644
+--- a/app/src/main/kotlin/org/fossify/calendar/activities/EventActivity.kt
++++ b/app/src/main/kotlin/org/fossify/calendar/activities/EventActivity.kt
+@@ -1,5 +1,6 @@
+ package org.fossify.calendar.activities
+ 
++import org.fossify.calendar.helpers.applyMatteStyle
+ import android.app.DatePickerDialog
+ import android.app.TimePickerDialog
+ import android.content.Intent
+@@ -573,6 +574,7 @@ class EventActivity : SimpleActivity() {
+         }
+ 
+         updateTextColors(eventNestedScrollview)
++        applyMatteStyle()
+         updateIconColors()
+         refreshMenuItems()
+         showOrHideTimeZone()
+diff --git a/app/src/main/kotlin/org/fossify/calendar/activities/MainActivity.kt b/app/src/main/kotlin/org/fossify/calendar/activities/MainActivity.kt
+index 5d6deaae680f18074e5824fd250455ab7b851ae4..4417506687069b23011289de3f3acb551e87a6a9 100644
+--- a/app/src/main/kotlin/org/fossify/calendar/activities/MainActivity.kt
++++ b/app/src/main/kotlin/org/fossify/calendar/activities/MainActivity.kt
+@@ -1,5 +1,6 @@
+ package org.fossify.calendar.activities
+ 
++import org.fossify.calendar.helpers.applyMatteSearchStyle
+ import android.annotation.SuppressLint
+ import android.content.Intent
+ import android.content.pm.ShortcutInfo
+@@ -96,7 +97,7 @@ import org.fossify.commons.extensions.convertToBitmap
+ import org.fossify.commons.extensions.fadeIn
+ import org.fossify.commons.extensions.fadeOut
+ import org.fossify.commons.extensions.getColoredDrawableWithColor
+-import org.fossify.commons.extensions.getContrastColor
++import org.fossify.calendar.helpers.getContrastColor
+ import org.fossify.commons.extensions.getIntValue
+ import org.fossify.commons.extensions.getLongValue
+ import org.fossify.commons.extensions.getMyContactsCursor
+@@ -278,6 +279,7 @@ class MainActivity : SimpleActivity(), RefreshRecyclerViewListener {
+ 
+         binding.apply {
+             mainMenu.updateColors()
++            mainMenu.applyMatteSearchStyle()
+             storeStateVariables()
+             updateWidgets()
+             updateTextColors(calendarCoordinator)
+@@ -629,7 +631,7 @@ class MainActivity : SimpleActivity(), RefreshRecyclerViewListener {
+     }
+ 
+     private fun resetActionBarTitle() {
+-        binding.mainMenu.updateHintText(getString(org.fossify.commons.R.string.search))
++        binding.mainMenu.updateHintText(getString(R.string.matte_search_hint))
+     }
+ 
+     private fun showFilterDialog() {
+diff --git a/app/src/main/kotlin/org/fossify/calendar/activities/TaskActivity.kt b/app/src/main/kotlin/org/fossify/calendar/activities/TaskActivity.kt
+index 1be816dddc5ede8b2ca5f413adb22d1512109561..c7ac6cf44ed0bd664ec49846b90d213ed15fd074 100644
+--- a/app/src/main/kotlin/org/fossify/calendar/activities/TaskActivity.kt
++++ b/app/src/main/kotlin/org/fossify/calendar/activities/TaskActivity.kt
+@@ -1,5 +1,6 @@
+ package org.fossify.calendar.activities
+ 
++import org.fossify.calendar.helpers.applyMatteStyle
+ import android.app.DatePickerDialog
+ import android.app.TimePickerDialog
+ import android.content.Intent
+@@ -79,7 +80,7 @@ import org.fossify.commons.extensions.applyColorFilter
+ import org.fossify.commons.extensions.beGoneIf
+ import org.fossify.commons.extensions.beVisibleIf
+ import org.fossify.commons.extensions.checkAppSideloading
+-import org.fossify.commons.extensions.getContrastColor
++import org.fossify.calendar.helpers.getContrastColor
+ import org.fossify.commons.extensions.getDatePickerDialogTheme
+ import org.fossify.commons.extensions.getFormattedMinutes
+ import org.fossify.commons.extensions.getProperBackgroundColor
+@@ -988,6 +989,7 @@ class TaskActivity : SimpleActivity() {
+     private fun updateColors() {
+         binding.apply {
+             updateTextColors(taskNestedScrollview)
++            applyMatteStyle()
+             val textColor = getProperTextColor()
+             arrayOf(
+                 taskTimeImage, taskReminderImage, calendarImage, taskRepetitionImage, taskColorImage
+diff --git a/app/src/main/kotlin/org/fossify/calendar/adapters/DayEventsAdapter.kt b/app/src/main/kotlin/org/fossify/calendar/adapters/DayEventsAdapter.kt
+index 368364c7e8747a5403549ee94e428abd9addcd6c..9782485f4af294d41ad65d5c1ec767d4a3465f58 100644
+--- a/app/src/main/kotlin/org/fossify/calendar/adapters/DayEventsAdapter.kt
++++ b/app/src/main/kotlin/org/fossify/calendar/adapters/DayEventsAdapter.kt
+@@ -1,5 +1,7 @@
+ package org.fossify.calendar.adapters
+ 
++import org.fossify.calendar.helpers.refreshFramesOnRemoval
++import org.fossify.calendar.helpers.applyMatteStyle
+ import android.view.Menu
+ import android.view.View
+ import android.view.ViewGroup
+@@ -33,6 +35,7 @@ class DayEventsAdapter(activity: SimpleActivity, val events: ArrayList<Event>, r
+ 
+     init {
+         setupDragListener(true)
++        refreshFramesOnRemoval(recyclerView)
+     }
+ 
+     override fun getActionMenuId() = R.menu.cab_day
+@@ -68,6 +71,7 @@ class DayEventsAdapter(activity: SimpleActivity, val events: ArrayList<Event>, r
+         val event = events[position]
+         holder.bindView(event, allowSingleClick = true, allowLongClick = true) { itemView, _ ->
+             setupView(itemView, event)
++            itemView.applyMatteStyle(dayCode, holder.bindingAdapterPosition, events.size)
+         }
+         bindViewHolder(holder)
+     }
+diff --git a/app/src/main/kotlin/org/fossify/calendar/adapters/EventListAdapter.kt b/app/src/main/kotlin/org/fossify/calendar/adapters/EventListAdapter.kt
+index 6c3cf3a86b7e6a134d92367ffe7f07e94d29de2b..18dc2f36ee0106a2660bbd7e2b34e89f9f9b2023 100644
+--- a/app/src/main/kotlin/org/fossify/calendar/adapters/EventListAdapter.kt
++++ b/app/src/main/kotlin/org/fossify/calendar/adapters/EventListAdapter.kt
+@@ -94,6 +94,7 @@ class EventListAdapter(
+                 is ListEvent -> setupListEvent(itemView, listItem)
+                 is ListSectionMonth -> setupListSectionMonth(itemView, listItem)
+             }
++            itemView.applyMatteStyle(listItems, position)
+         }
+         bindViewHolder(holder)
+     }
+diff --git a/app/src/main/kotlin/org/fossify/calendar/extensions/Context.kt b/app/src/main/kotlin/org/fossify/calendar/extensions/Context.kt
+index f9dd6af1eb9a1759e28a2d2b93d26f25ea5bcfba..da2c8b5cb3c1fae3b3707e0d6e2237b2b739da29 100644
+--- a/app/src/main/kotlin/org/fossify/calendar/extensions/Context.kt
++++ b/app/src/main/kotlin/org/fossify/calendar/extensions/Context.kt
+@@ -93,7 +93,7 @@ import org.fossify.commons.extensions.createDocumentUriUsingFirstParentTreeUri
+ import org.fossify.commons.extensions.createSAFFileSdk30
+ import org.fossify.commons.extensions.ensureTwoDigits
+ import org.fossify.commons.extensions.formatSecondsToTimeString
+-import org.fossify.commons.extensions.getContrastColor
++import org.fossify.calendar.helpers.getContrastColor
+ import org.fossify.commons.extensions.getDoesFilePathExist
+ import org.fossify.commons.extensions.getMimeType
+ import org.fossify.commons.extensions.grantReadUriPermission
+diff --git a/app/src/main/kotlin/org/fossify/calendar/fragments/MonthDayFragment.kt b/app/src/main/kotlin/org/fossify/calendar/fragments/MonthDayFragment.kt
+index 412ebc2ddd0e9dbf010ea9c1bc3074698ddbb96b..1eb0f851b0891459830bccdbef4b58b0a8ba4009 100644
+--- a/app/src/main/kotlin/org/fossify/calendar/fragments/MonthDayFragment.kt
++++ b/app/src/main/kotlin/org/fossify/calendar/fragments/MonthDayFragment.kt
+@@ -1,5 +1,8 @@
+ package org.fossify.calendar.fragments
+ 
++import org.fossify.calendar.helpers.getMatteListItems
++import org.fossify.calendar.helpers.applyMattePlaceholder
++import org.fossify.calendar.helpers.applyMatteStyle
+ import android.content.Context
+ import android.content.res.Resources
+ import android.os.Bundle
+@@ -57,6 +60,7 @@ class MonthDayFragment : Fragment(), MonthlyCalendar, RefreshRecyclerViewListene
+             }
+         }
+ 
++        binding.applyMatteStyle(mDayCode) { (activity as MainActivity).showGoToDateDialog() }
+         mConfig = requireContext().config
+         storeStateVariables()
+         setupButtons()
+@@ -130,7 +134,7 @@ class MonthDayFragment : Fragment(), MonthlyCalendar, RefreshRecyclerViewListene
+             }
+         }
+ 
+-        val listItems = requireActivity().getEventListItems(filtered, mSelectedDayCode.isEmpty(), false)
++        val listItems = requireActivity().getMatteListItems(filtered, mSelectedDayCode)
+         if (mSelectedDayCode.isNotEmpty()) {
+             binding.monthDaySelectedDayLabel.text = Formatter.getDateFromCode(requireActivity(), mSelectedDayCode, false)
+         }
+@@ -139,6 +143,7 @@ class MonthDayFragment : Fragment(), MonthlyCalendar, RefreshRecyclerViewListene
+             if (activity != null) {
+                 binding.monthDayEventsList.beVisibleIf(listItems.isNotEmpty())
+                 binding.monthDayNoEventsPlaceholder.beVisibleIf(listItems.isEmpty())
++                binding.applyMattePlaceholder(mSelectedDayCode)
+ 
+                 val currAdapter = binding.monthDayEventsList.adapter
+                 if (currAdapter == null) {
+diff --git a/app/src/main/kotlin/org/fossify/calendar/fragments/WeekFragment.kt b/app/src/main/kotlin/org/fossify/calendar/fragments/WeekFragment.kt
+index 1f15edd71d4a0e36249f3fea8c5cf320825a832a..ec21a70365b89887cb2aed065e522c851077565f 100644
+--- a/app/src/main/kotlin/org/fossify/calendar/fragments/WeekFragment.kt
++++ b/app/src/main/kotlin/org/fossify/calendar/fragments/WeekFragment.kt
+@@ -68,7 +68,7 @@ import org.fossify.commons.extensions.applyColorFilter
+ import org.fossify.commons.extensions.beGone
+ import org.fossify.commons.extensions.beVisible
+ import org.fossify.commons.extensions.beVisibleIf
+-import org.fossify.commons.extensions.getContrastColor
++import org.fossify.calendar.helpers.getContrastColor
+ import org.fossify.commons.extensions.getProperPrimaryColor
+ import org.fossify.commons.extensions.getProperTextColor
+ import org.fossify.commons.extensions.hideKeyboard
+@@ -775,7 +775,7 @@ class WeekFragment : Fragment(), WeeklyCalendar {
+ 
+                         if (adjustAlpha) {
+                             backgroundColor = backgroundColor.adjustAlpha(MEDIUM_ALPHA)
+-                            textColor = textColor.adjustAlpha(HIGHER_ALPHA)
++                            textColor = requireContext().getProperTextColor()
+                         }
+ 
+                         root.background = ColorDrawable(backgroundColor)
+@@ -941,7 +941,7 @@ class WeekFragment : Fragment(), WeeklyCalendar {
+ 
+             if (adjustAlpha) {
+                 backgroundColor = backgroundColor.adjustAlpha(LOWER_ALPHA)
+-                textColor = textColor.adjustAlpha(HIGHER_ALPHA)
++                textColor = requireContext().getProperTextColor()
+             }
+ 
+             root.background = ColorDrawable(backgroundColor)
+diff --git a/app/src/main/kotlin/org/fossify/calendar/views/MonthView.kt b/app/src/main/kotlin/org/fossify/calendar/views/MonthView.kt
+index bf41c1d492559c132f59325e9622b47c9cd560a8..46f8cff5f74d12b5cda639d7e8163cd4aacbd090 100644
+--- a/app/src/main/kotlin/org/fossify/calendar/views/MonthView.kt
++++ b/app/src/main/kotlin/org/fossify/calendar/views/MonthView.kt
+@@ -1,5 +1,8 @@
+ package org.fossify.calendar.views
+ 
++import org.fossify.calendar.helpers.getContrastColor
++import org.fossify.calendar.helpers.drawMatteSquare
++import org.fossify.calendar.helpers.drawMatteDash
+ import android.content.Context
+ import android.graphics.*
+ import android.text.TextPaint
+@@ -28,7 +31,7 @@ import kotlin.math.min
+ // used in the Monthly view fragment, 1 view per screen
+ class MonthView(context: Context, attrs: AttributeSet, defStyle: Int) : View(context, attrs, defStyle) {
+     companion object {
+-        private const val BG_CORNER_RADIUS = 8f
++        private const val BG_CORNER_RADIUS = 0f
+         private const val EVENT_DOT_COLUMN_COUNT = 3
+         private const val EVENT_DOT_ROW_COUNT = 1
+     }
+@@ -204,7 +207,7 @@ class MonthView(context: Context, attrs: AttributeSet, defStyle: Int) : View(con
+ 
+                     val isDaySelected = selectedDayCoords.x != -1 && x == selectedDayCoords.x && y == selectedDayCoords.y
+                     if (isDaySelected) {
+-                        canvas.drawCircle(
++                        canvas.drawMatteSquare(
+                             xPosCenter,
+                             textY - dayTextRect.height() / 2,
+                             textPaint.textSize * 0.8f,
+@@ -214,7 +217,7 @@ class MonthView(context: Context, attrs: AttributeSet, defStyle: Int) : View(con
+                             textPaint.color = textColor
+                         }
+                     } else if (day.isToday && !isPrintVersion) {
+-                        canvas.drawCircle(
++                        canvas.drawMatteSquare(
+                             xPosCenter,
+                             textY - dayTextRect.height() / 2,
+                             textPaint.textSize * 0.8f,
+@@ -260,7 +263,7 @@ class MonthView(context: Context, attrs: AttributeSet, defStyle: Int) : View(con
+                                 break
+                             } else {
+                                 val paint = eventDotPaint.apply { color = event.color }
+-                                canvas.drawCircle(xDot, yDot, dotRadius, paint)
++                                canvas.drawMatteDash(xDot, yDot, dotRadius, paint)
+                             }
+                         }
+                     }
+@@ -433,7 +436,7 @@ class MonthView(context: Context, attrs: AttributeSet, defStyle: Int) : View(con
+         }
+ 
+         if (adjustAlpha) {
+-            paintColor = paintColor.adjustAlpha(HIGHER_ALPHA)
++            paintColor = textColor
+         }
+ 
+         val curPaint = Paint(eventTitlePaint)
+diff --git a/app/src/main/kotlin/org/fossify/calendar/views/SmallMonthView.kt b/app/src/main/kotlin/org/fossify/calendar/views/SmallMonthView.kt
+index cb474cfd254b056430c883eda63b32e43f1c460c..8299f1474ceeb5c8e98e95fb51905790b600612c 100644
+--- a/app/src/main/kotlin/org/fossify/calendar/views/SmallMonthView.kt
++++ b/app/src/main/kotlin/org/fossify/calendar/views/SmallMonthView.kt
+@@ -1,5 +1,6 @@
+ package org.fossify.calendar.views
+ 
++import org.fossify.calendar.helpers.drawMatteSquare
+ import android.content.Context
+ import android.content.res.Configuration
+ import android.graphics.Canvas
+@@ -99,7 +100,7 @@ class SmallMonthView(context: Context, attrs: AttributeSet, defStyle: Int) : Vie
+ 
+                     canvas.drawText(curId.toString(), centerX, baselineY, textPaint)
+                     if (curId == todaysId && !isPrintVersion) {
+-                        canvas.drawCircle(centerX, centerY, radius, todayCirclePaint)
++                        canvas.drawMatteSquare(centerX, centerY, radius, todayCirclePaint)
+                     }
+                 }
+                 curId++
+diff --git a/app/src/main/res/layout-land/fragment_month_day.xml b/app/src/main/res/layout-land/fragment_month_day.xml
+index 503e459262e2514f717c91bafd9d14b4107f82b0..be496e21244a90f4b76dec34df6b5db8a046443b 100644
+--- a/app/src/main/res/layout-land/fragment_month_day.xml
++++ b/app/src/main/res/layout-land/fragment_month_day.xml
+@@ -7,20 +7,33 @@
+     android:layout_height="match_parent"
+     android:paddingTop="@dimen/medium_margin">
+ 
++    <View
++        android:id="@+id/month_day_frame"
++        android:layout_width="0dp"
++        android:layout_height="0dp"
++        android:layout_marginStart="10dp"
++        android:layout_marginBottom="10dp"
++        app:layout_constraintBottom_toBottomOf="parent"
++        app:layout_constraintEnd_toStartOf="@+id/month_day_list_holder"
++        app:layout_constraintStart_toStartOf="parent"
++        app:layout_constraintTop_toTopOf="parent" />
++
+     <org.fossify.calendar.views.MonthViewWrapper
+         android:id="@+id/month_day_view_wrapper"
+         android:layout_width="0dp"
+-        android:layout_height="wrap_content"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintTop_toTopOf="@+id/month_day_list_holder"
+-        app:layout_constraintWidth_percent="0.45" />
++        android:layout_height="0dp"
++        android:layout_marginTop="16dp"
++        app:layout_constraintBottom_toBottomOf="@+id/month_day_frame"
++        app:layout_constraintEnd_toEndOf="@+id/month_day_frame"
++        app:layout_constraintStart_toStartOf="@+id/month_day_frame"
++        app:layout_constraintTop_toTopOf="parent" />
+ 
+     <RelativeLayout
+         android:id="@+id/month_day_list_holder"
+         android:layout_width="0dp"
+-        android:layout_height="wrap_content"
++        android:layout_height="0dp"
++        app:layout_constraintBottom_toBottomOf="parent"
+         app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintStart_toEndOf="@+id/month_day_view_wrapper"
+         app:layout_constraintTop_toTopOf="parent"
+         app:layout_constraintWidth_percent="0.55">
+ 
+@@ -37,7 +50,9 @@
+ 
+         <org.fossify.commons.views.MyTextView
+             android:id="@+id/month_day_no_events_placeholder"
+-            android:layout_width="wrap_content"
++            android:layout_width="match_parent"
++            android:layout_marginHorizontal="10dp"
++            android:layout_marginTop="14dp"
+             android:layout_height="wrap_content"
+             android:layout_below="@+id/month_day_selected_day_label"
+             android:layout_centerHorizontal="true"
+@@ -56,6 +71,7 @@
+             android:layout_height="match_parent"
+             android:layout_below="@+id/month_day_selected_day_label"
+             android:clipToPadding="false"
++            android:paddingBottom="88dp"
+             android:layoutAnimation="@anim/layout_animation"
+             android:scrollbars="vertical"
+             app:layoutManager="org.fossify.commons.views.MyLinearLayoutManager" />
+diff --git a/app/src/main/res/layout/activity_main.xml b/app/src/main/res/layout/activity_main.xml
+index eac99df0eea8a6fffc746a957006e1f178b1421b..5cf57696e23d5c391d4af47390daa0d90fed6bff 100644
+--- a/app/src/main/res/layout/activity_main.xml
++++ b/app/src/main/res/layout/activity_main.xml
+@@ -96,6 +96,7 @@
+                 android:contentDescription="@string/new_event"
+                 android:src="@drawable/ic_plus_vector"
+                 app:backgroundTint="@color/color_primary"
++                app:shapeAppearanceOverlay="@style/MatteFabShape"
+                 app:layout_constraintBottom_toTopOf="@+id/quick_calendar_filter"
+                 app:layout_constraintEnd_toEndOf="parent"
+                 app:rippleColor="@color/pressed_item_foreground" />
+diff --git a/app/src/main/res/layout/event_list_item.xml b/app/src/main/res/layout/event_list_item.xml
+index fb309c5781d83502ecf5cf204450df54a72f44d7..94fe29a8895f29ef2ce99898901d55654c6c94fd 100644
+--- a/app/src/main/res/layout/event_list_item.xml
++++ b/app/src/main/res/layout/event_list_item.xml
+@@ -8,13 +8,13 @@
+     android:layout_marginStart="@dimen/activity_margin"
+     android:layout_marginEnd="@dimen/activity_margin"
+     android:layout_marginBottom="@dimen/medium_margin"
+-    android:background="@drawable/section_holder_stroke"
++    android:background="@android:color/transparent"
+     android:foreground="@drawable/selector_rounded">
+ 
+     <androidx.constraintlayout.widget.ConstraintLayout
+         android:layout_width="match_parent"
+         android:layout_height="wrap_content"
+-        android:background="@drawable/ripple_all_corners"
++        android:background="@drawable/matte_event_background"
+         app:layout_constraintBottom_toBottomOf="parent"
+         app:layout_constraintEnd_toEndOf="parent"
+         app:layout_constraintStart_toStartOf="parent"
+@@ -22,10 +22,12 @@
+ 
+         <ImageView
+             android:id="@+id/event_item_color_bar"
+-            android:layout_width="@dimen/event_color_bar_width"
++            android:layout_width="3dp"
+             android:layout_height="0dp"
+             android:layout_marginEnd="@dimen/small_margin"
+-            android:background="@drawable/event_list_color_bar"
++            android:layout_marginStart="12dp"
++            android:layout_marginVertical="6dp"
++            android:background="@drawable/matte_event_bar"
+             android:contentDescription="@null"
+             app:layout_constraintBottom_toBottomOf="@+id/event_item_description"
+             app:layout_constraintStart_toStartOf="parent"
+diff --git a/app/src/main/res/layout/fragment_day.xml b/app/src/main/res/layout/fragment_day.xml
+index 7b930b52ce86ff17abc29bccf65716a8b6c31c8f..d6c73af46a49c3835c0f11ab10d9eff2890419bc 100644
+--- a/app/src/main/res/layout/fragment_day.xml
++++ b/app/src/main/res/layout/fragment_day.xml
+@@ -14,6 +14,7 @@
+         android:layout_height="match_parent"
+         android:layout_below="@+id/top_value"
+         android:clipToPadding="false"
++        android:paddingBottom="88dp"
+         android:layoutAnimation="@anim/layout_animation"
+         app:layoutManager="org.fossify.commons.views.MyLinearLayoutManager" />
+ 
+diff --git a/app/src/main/res/layout/fragment_event_list.xml b/app/src/main/res/layout/fragment_event_list.xml
+index 7585fb03d7b5d707bf2c5358fa4b05ac586a15f5..de15e0d0d68513230525a2de81a2b6deb97a740b 100644
+--- a/app/src/main/res/layout/fragment_event_list.xml
++++ b/app/src/main/res/layout/fragment_event_list.xml
+@@ -10,6 +10,7 @@
+         android:layout_width="match_parent"
+         android:layout_height="match_parent"
+         android:clipToPadding="false"
++        android:paddingBottom="88dp"
+         android:layoutAnimation="@anim/layout_animation"
+         android:overScrollMode="never"
+         android:paddingTop="@dimen/medium_margin"
+diff --git a/app/src/main/res/layout/fragment_month_day.xml b/app/src/main/res/layout/fragment_month_day.xml
+index e3fdcb21eb58d0e4ddcace2e9cbf157e9e25edc2..de50c6567c381be88f74be9caed1ae19d5c7efe0 100644
+--- a/app/src/main/res/layout/fragment_month_day.xml
++++ b/app/src/main/res/layout/fragment_month_day.xml
+@@ -7,30 +7,30 @@
+     android:layout_height="match_parent"
+     android:paddingTop="@dimen/medium_margin">
+ 
+-    <org.fossify.calendar.views.MonthViewWrapper
+-        android:id="@+id/month_day_view_wrapper"
++    <View
++        android:id="@+id/month_day_frame"
+         android:layout_width="match_parent"
+         android:layout_height="0dp"
+-        app:layout_constraintBottom_toTopOf="@+id/month_day_list_holder"
+-        app:layout_constraintHeight_percent="0.3"
+-        app:layout_constraintStart_toStartOf="parent"
++        android:layout_marginHorizontal="10dp"
++        app:layout_constraintBottom_toBottomOf="@+id/month_day_view_wrapper"
+         app:layout_constraintTop_toTopOf="parent" />
+ 
+-    <include
+-        android:id="@+id/month_day_view_divider"
+-        layout="@layout/divider"
++    <org.fossify.calendar.views.MonthViewWrapper
++        android:id="@+id/month_day_view_wrapper"
+         android:layout_width="match_parent"
+-        android:layout_height="@dimen/divider_height"
+-        android:layout_below="@+id/month_day_view_wrapper"
++        android:layout_height="0dp"
++        android:layout_marginHorizontal="14dp"
++        android:layout_marginTop="16dp"
++        app:layout_constraintHeight_percent="0.36"
+         app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintTop_toBottomOf="@+id/month_day_view_wrapper" />
++        app:layout_constraintTop_toTopOf="parent" />
+ 
+     <RelativeLayout
+         android:id="@+id/month_day_list_holder"
+         android:layout_width="match_parent"
+         android:layout_height="0dp"
+-        app:layout_constraintHeight_percent="0.7"
+-        app:layout_constraintTop_toBottomOf="@+id/month_day_view_divider">
++        app:layout_constraintBottom_toBottomOf="parent"
++        app:layout_constraintTop_toBottomOf="@+id/month_day_view_wrapper">
+ 
+         <org.fossify.commons.views.MyTextView
+             android:id="@+id/month_day_selected_day_label"
+@@ -45,7 +45,9 @@
+ 
+         <org.fossify.commons.views.MyTextView
+             android:id="@+id/month_day_no_events_placeholder"
+-            android:layout_width="wrap_content"
++            android:layout_width="match_parent"
++            android:layout_marginHorizontal="10dp"
++            android:layout_marginTop="14dp"
+             android:layout_height="wrap_content"
+             android:layout_below="@+id/month_day_selected_day_label"
+             android:layout_centerHorizontal="true"
+@@ -64,6 +66,7 @@
+             android:layout_height="match_parent"
+             android:layout_below="@+id/month_day_selected_day_label"
+             android:clipToPadding="false"
++            android:paddingBottom="88dp"
+             android:layoutAnimation="@anim/layout_animation"
+             android:scrollbars="vertical"
+             app:layoutManager="org.fossify.commons.views.MyLinearLayoutManager" />
+diff --git a/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml b/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+index 8fde45638ac86d7eaeea3d6cc170ab0bf8587dd4..5b101d0132444d6a4a03a33776eef2a1a0157ec7 100644
+--- a/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
++++ b/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+@@ -1,6 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+-    <background android:drawable="@drawable/ic_launcher_background" />
+-    <foreground android:drawable="@drawable/ic_launcher_foreground" />
++    <background android:drawable="@color/matte_background" />
++    <foreground android:drawable="@drawable/ic_matte_foreground" />
+     <monochrome android:drawable="@drawable/ic_launcher_monochrome" />
+ </adaptive-icon>
+diff --git a/app/src/main/res/values/colors.xml b/app/src/main/res/values/colors.xml
+index d7dccb4348a60a7402da5ecdb4812c8eb7428da6..fd963d877ee535a7695f415ab87278a250bea8ba 100644
+--- a/app/src/main/res/values/colors.xml
++++ b/app/src/main/res/values/colors.xml
+@@ -1,7 +1,7 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+     <color name="red_text">@color/md_red_400_dark</color>
+-    <color name="default_birthdays_color">@color/md_blue_800</color>
+-    <color name="default_holidays_color">@color/md_green_700</color>
+-    <color name="default_anniversaries_color">@color/md_red_400_dark</color>
++    <color name="default_birthdays_color">#6F8794</color>
++    <color name="default_holidays_color">#83925A</color>
++    <color name="default_anniversaries_color">#B3564D</color>
+ </resources>

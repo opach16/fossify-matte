@@ -61,5 +61,24 @@ case $APP in
         a shell am start -W -a android.intent.action.VIEW -d "$c/contacts/$cid" "$PKG" >/dev/null; sleep 5
         shot card; alive "karta kontaktu"
         a shell dumpsys activity activities | grep -E 'ResumedActivity' | grep -q "$PKG/.*ViewContactActivity" || die "karta kontaktu się nie otworzyła" ;;
+    calendar)
+        # wydarzenie z zewnątrz otwiera wypełniony formularz, zapis ma je pokazać na liście
+        t=$(( ($(date +%s) + 3600) * 1000 ))
+        a shell am start -W -a android.intent.action.INSERT -t vnd.android.cursor.dir/event -p "$PKG" \
+            --es title Proba --el beginTime "$t" --el endTime "$((t + 1800000))" >/dev/null; sleep 5
+        shot event; alive "formularz wydarzenia"
+        a shell uiautomator dump /sdcard/u.xml >/dev/null; a shell cat /sdcard/u.xml > "$T/u.xml"
+        grep -q 'text="Proba"' "$T/u.xml" || die "formularz wydarzenia się nie otworzył"
+        xy=$(grep -o 'resource-id="[^"]*:id/save"[^>]*bounds="[^"]*"' "$T/u.xml" | sed 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]"/\1 \2 \3 \4/')
+        read -r x1 y1 x2 y2 <<<"$xy"; [ -n "$y2" ] || die "brak przycisku zapisu"
+        a shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)); sleep 4
+        # przy pierwszym zapisie aplikacja ostrzega o przypomnieniach, OK zapisuje wydarzenie
+        a shell uiautomator dump /sdcard/u.xml >/dev/null; a shell cat /sdcard/u.xml > "$T/u.xml"
+        xy=$(grep -o 'text="OK"[^>]*bounds="[^"]*"' "$T/u.xml" | sed 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]"/\1 \2 \3 \4/')
+        read -r x1 y1 x2 y2 <<<"$xy"; [ -z "$y2" ] || { a shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)); sleep 3; }
+        a shell am force-stop "$PKG"
+        a shell am start -W -n "$PKG/org.fossify.calendar.activities.MainActivity" >/dev/null; sleep 5
+        shot list; alive "lista wydarzeń"
+        a shell uiautomator dump /sdcard/u.xml >/dev/null; a shell cat /sdcard/u.xml | grep -q 'text="Proba"' || die "zapisanego wydarzenia nie ma na liście" ;;
 esac
 echo "$NAME: próba na emulatorze udana"
