@@ -29,11 +29,12 @@ a logcat -b crash -c
 a uninstall "$PKG" >/dev/null 2>&1 || true   # poprzednia próba miała inny klucz
 a install -g "$APK" >/dev/null
 [ -z "$ROLE" ] || a shell cmd role add-role-holder "$ROLE" "$PKG"
-if [ "$APP" = clock ]; then   # tu MainActivity nie przyjmuje wywołań z zewnątrz
-    a shell am start -W -n "$PKG/org.fossify.clock.activities.SplashActivity" >/dev/null
-else
-    a shell am start -W -n "$PKG/org.fossify.$APP.activities.MainActivity" >/dev/null
-fi
+case $APP in   # w Zegarze i Kalkulatorze MainActivity nie przyjmuje wywołań z zewnątrz
+    clock) START=SplashActivity ;;
+    math) START=SplashActivity.Green ;;
+    *) START=MainActivity ;;
+esac
+a shell am start -W -n "$PKG/org.fossify.$APP.activities.$START" >/dev/null
 sleep 6; shot start; alive start
 a shell dumpsys activity activities | grep -E 'topResumedActivity|ResumedActivity' | grep -q "$PKG" || die "$NAME: okno się nie otworzyło"
 
@@ -99,5 +100,20 @@ case $APP in
         now=$(a shell date +%s | tr -d '\r'); sleep $((at > now ? at - now + 6 : 6))
         a shell dumpsys activity activities | grep -E 'ResumedActivity' | grep -q "$PKG/.*AlarmActivity" || die "alarm nie zadzwonił"
         shot ring; alive "dzwoniący alarm" ;;
+    math)
+        ui() { a shell uiautomator dump /sdcard/u.xml >/dev/null; a shell cat /sdcard/u.xml > "$T/u.xml"; }
+        tap() {   # tap <id>: naciska widok z ostatnio odczytanego ekranu
+            local x1 y1 x2 y2
+            read -r x1 y1 x2 y2 <<<"$(grep -o "resource-id=\"[^\"]*:id/$1\"[^>]*bounds=\"[^\"]*\"" "$T/u.xml" | head -1 | sed 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]"/\1 \2 \3 \4/')"
+            [ -n "$y2" ] || die "brak przycisku $1"
+            a shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)); sleep 1
+        }
+        ui; for b in btn_7 btn_multiply btn_8 btn_equals; do tap "$b"; done
+        shot result; alive "działanie"
+        ui; grep -q 'text="56"' "$T/u.xml" || die "7 × 8 nie dało 56"
+        tap unit_converter; sleep 2; shot units; alive "lista przeliczników"
+        ui; tap unit_background; sleep 2; ui; tap btn_5
+        shot converter; alive "przelicznik"
+        ui; grep -q 'resource-id="[^"]*:id/top_unit_text"' "$T/u.xml" && grep -q 'text="5"[^>]*:id/top_unit_text"' "$T/u.xml" || die "przelicznik nie przyjął liczby" ;;
 esac
 echo "$NAME: próba na emulatorze udana"

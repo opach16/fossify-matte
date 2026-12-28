@@ -1,0 +1,185 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 3a99fb1d005fc8ef78096153b11647c46d6c5c6f..061bdcb1238bddad74e0aaefd398ab64c9589fa3 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -26,9 +26,10 @@ fun hasSigningVars(): Boolean {
+ 
+ android {
+     compileSdk = project.libs.versions.app.build.compileSDKVersion.get().toInt()
++    buildToolsVersion = "36.0.0"
+ 
+     defaultConfig {
+-        applicationId = project.property("APP_ID").toString()
++        applicationId = project.property("APP_ID").toString() + ".matte"
+         minSdk = project.libs.versions.app.build.minimumSDK.get().toInt()
+         targetSdk = project.libs.versions.app.build.targetSDK.get().toInt()
+         versionName = project.property("VERSION_NAME").toString()
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index 72f5838d9015dbc3775b3c8f9fa79004459b2dc3..b9369693071a2c9d5447839bad316025349f4b6f 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -16,7 +16,7 @@
+         android:required="false" />
+ 
+     <application
+-        android:name="org.fossify.commons.FossifyApp"
++        android:name="org.fossify.math.App"
+         android:allowBackup="true"
+         android:appCategory="productivity"
+         android:icon="@mipmap/ic_launcher"
+diff --git a/app/src/main/kotlin/org/fossify/math/activities/MainActivity.kt b/app/src/main/kotlin/org/fossify/math/activities/MainActivity.kt
+index 990d72a6de43632e629bcc89b308f25eb52427ba..cb7d6e0ddbe6e49d2e3ba3eba00ecfbb9d8844f8 100644
+--- a/app/src/main/kotlin/org/fossify/math/activities/MainActivity.kt
++++ b/app/src/main/kotlin/org/fossify/math/activities/MainActivity.kt
+@@ -1,5 +1,6 @@
+ package org.fossify.math.activities
+ 
++import org.fossify.math.helpers.applyMatteStyle
+ import android.content.Context
+ import android.content.Intent
+ import android.os.Bundle
+@@ -132,6 +133,7 @@ class MainActivity : SimpleActivity(), Calculator {
+                 it?.background?.alpha = LOWER_ALPHA_INT
+             }
+         }
++        binding.applyMatteStyle()
+     }
+ 
+     override fun onPause() {
+diff --git a/app/src/main/kotlin/org/fossify/math/activities/UnitConverterActivity.kt b/app/src/main/kotlin/org/fossify/math/activities/UnitConverterActivity.kt
+index 2b1cb435f76b9692986805c38c21302b584a1a8f..2a3a82cce1817cee3067204cda6e7f003d8befe3 100644
+--- a/app/src/main/kotlin/org/fossify/math/activities/UnitConverterActivity.kt
++++ b/app/src/main/kotlin/org/fossify/math/activities/UnitConverterActivity.kt
+@@ -1,5 +1,6 @@
+ package org.fossify.math.activities
+ 
++import org.fossify.math.helpers.applyMatteStyle
+ import android.content.res.Configuration
+ import android.os.Bundle
+ import android.view.View
+@@ -144,6 +145,7 @@ class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListe
+             if (plusMinusLayout.isVisible) {
+                 updatePlusMinusButton()
+             }
++            applyMatteStyle()
+         }
+     }
+ 
+@@ -197,6 +199,7 @@ class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListe
+         with(binding.viewUnitConverter) {
+             btnPlusMinus.background = pillDrawable
+             btnPlusMinus.background?.alpha = MEDIUM_ALPHA_INT
++            applyMatteStyle()
+         }
+     }
+ }
+diff --git a/app/src/main/kotlin/org/fossify/math/adapters/HistoryAdapter.kt b/app/src/main/kotlin/org/fossify/math/adapters/HistoryAdapter.kt
+index 99b92cdf1153d7509faa48cc10dc778f1f6641ae..fcfbc1a3c42e7f750bac1b17a62164618eb96bfb 100644
+--- a/app/src/main/kotlin/org/fossify/math/adapters/HistoryAdapter.kt
++++ b/app/src/main/kotlin/org/fossify/math/adapters/HistoryAdapter.kt
+@@ -1,5 +1,6 @@
+ package org.fossify.math.adapters
+ 
++import org.fossify.math.helpers.applyMatteFont
+ import android.view.View
+ import android.view.ViewGroup
+ import androidx.recyclerview.widget.RecyclerView
+@@ -21,7 +22,7 @@ class HistoryAdapter(
+     private var textColor = activity.getProperTextColor()
+ 
+     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder =
+-        ViewHolder(HistoryViewBinding.inflate(activity.layoutInflater, parent, false))
++        ViewHolder(HistoryViewBinding.inflate(activity.layoutInflater, parent, false).apply { root.applyMatteFont() })
+ 
+ 
+     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+diff --git a/app/src/main/kotlin/org/fossify/math/adapters/UnitTypesAdapter.kt b/app/src/main/kotlin/org/fossify/math/adapters/UnitTypesAdapter.kt
+index 1b0496436ecef074d7b53f8a887ae654105cf786..bfc9179ae7d164e0f0826b249f66d88b574f89b7 100644
+--- a/app/src/main/kotlin/org/fossify/math/adapters/UnitTypesAdapter.kt
++++ b/app/src/main/kotlin/org/fossify/math/adapters/UnitTypesAdapter.kt
+@@ -1,5 +1,6 @@
+ package org.fossify.math.adapters
+ 
++import org.fossify.math.helpers.applyMatteStyle
+ import android.graphics.drawable.LayerDrawable
+ import android.graphics.drawable.RippleDrawable
+ import android.view.View
+@@ -24,7 +25,7 @@ class UnitTypesAdapter(
+ ) :
+     RecyclerView.Adapter<UnitTypesAdapter.ViewHolder>() {
+     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder =
+-        ViewHolder(ItemUnitTypeBinding.inflate(activity.layoutInflater, parent, false))
++        ViewHolder(ItemUnitTypeBinding.inflate(activity.layoutInflater, parent, false).apply { applyMatteStyle() })
+ 
+     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+         val item = items[position]
+diff --git a/app/src/main/kotlin/org/fossify/math/views/ConverterView.kt b/app/src/main/kotlin/org/fossify/math/views/ConverterView.kt
+index b8a4226e7459a8b2b60e11087c3960cf8717ec93..e48877ba72a7eedded69e1b732fd3eb1f39ccc70 100644
+--- a/app/src/main/kotlin/org/fossify/math/views/ConverterView.kt
++++ b/app/src/main/kotlin/org/fossify/math/views/ConverterView.kt
+@@ -1,5 +1,6 @@
+ package org.fossify.math.views
+ 
++import org.fossify.math.helpers.applyMatteStyle
+ import android.app.Activity
+ import android.content.Context
+ import android.content.res.ColorStateList
+@@ -137,6 +138,7 @@ class ConverterView @JvmOverloads constructor(
+             it.background = drawable
+             it.background?.alpha = MEDIUM_ALPHA_INT
+         }
++        binding.applyMatteStyle()
+     }
+ 
+     fun clear() {
+diff --git a/app/src/main/res/drawable/unit_type_background.xml b/app/src/main/res/drawable/unit_type_background.xml
+index 4388d3324c7b1667e669ab8d9299dab4437bd249..cfeb3c5ee9d24004239d5c6473fd53957a0c3f4a 100644
+--- a/app/src/main/res/drawable/unit_type_background.xml
++++ b/app/src/main/res/drawable/unit_type_background.xml
+@@ -5,7 +5,7 @@
+         <layer-list>
+             <item android:id="@+id/background_shape">
+                 <shape android:shape="rectangle">
+-                    <corners android:radius="@dimen/medium_margin" />
++                    <corners android:radius="0dp" />
+                     <solid android:color="@color/md_grey_800" />
+                 </shape>
+             </item>
+@@ -15,7 +15,7 @@
+                     <stroke
+                         android:width="1dp"
+                         android:color="@color/md_grey_600" />
+-                    <corners android:radius="@dimen/medium_margin" />
++                    <corners android:radius="0dp" />
+                 </shape>
+             </item>
+         </layer-list>
+diff --git a/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml b/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+index 644bfcc2cdadba884226554b5ea7df3c44d18208..5b101d0132444d6a4a03a33776eef2a1a0157ec7 100644
+--- a/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
++++ b/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+@@ -1,6 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+-    <background android:drawable="@color/color_primary" />
+-    <foreground android:drawable="@drawable/ic_launcher_foreground" />
++    <background android:drawable="@color/matte_background" />
++    <foreground android:drawable="@drawable/ic_matte_foreground" />
+     <monochrome android:drawable="@drawable/ic_launcher_monochrome" />
+ </adaptive-icon>
+diff --git a/app/src/main/res/values/dimens.xml b/app/src/main/res/values/dimens.xml
+index 2e55331d188fda0f2e1c7645df65c68c22b36a5d..bc9b76bd8a6a728088d9a05c4bb3a98f88e53108 100644
+--- a/app/src/main/res/values/dimens.xml
++++ b/app/src/main/res/values/dimens.xml
+@@ -3,9 +3,9 @@
+     <dimen name="initial_widget_height">250dp</dimen>
+     <dimen name="min_widget_width">180dp</dimen>
+     <dimen name="min_widget_height">180dp</dimen>
+-    <dimen name="button_layout_margin">@dimen/medium_margin</dimen>
++    <dimen name="button_layout_margin">3dp</dimen>
+ 
+-    <dimen name="button_text_size">34sp</dimen>
++    <dimen name="button_text_size">28sp</dimen>
+     <dimen name="formula_text_size">20sp</dimen>
+     <dimen name="display_text_size">40sp</dimen>
+ 

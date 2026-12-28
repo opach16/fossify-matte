@@ -9,6 +9,7 @@ Nieoficjalne wersje aplikacji [Fossify](https://github.com/FossifyOrg) w stylu m
 | Kontakty | `apps/contacts` | `org.fossify.contacts.matte` |
 | Kalendarz | `apps/calendar` | `org.fossify.calendar.matte` |
 | Zegar | `apps/clock` | `org.fossify.clock.matte` |
+| Kalkulator | `apps/math` | `org.fossify.math.matte` |
 
 Repozytorium trzyma tylko nasze zmiany. Kod Fossify pobiera się przy budowaniu.
 
@@ -47,7 +48,7 @@ Dodaj to samo repozytorium osobno dla każdej aplikacji. Zmienia się tylko pier
 
 | Ustawienie | Wartość |
 |---|---|
-| Filtruj tytuły wydań (RegEx) | `^Wiadomości`, `^Telefon`, `^Kontakty`, `^Kalendarz` albo `^Zegar` |
+| Filtruj tytuły wydań (RegEx) | `^Wiadomości`, `^Telefon`, `^Kontakty`, `^Kalendarz`, `^Zegar` albo `^Kalkulator` |
 | RegEx do wyodrębniania wersji | `[0-9.]+-m[0-9]+` |
 | Używaj starszych wydań w razie błędu | włączone |
 | Uwzględniaj wersje wstępne | wyłączone |

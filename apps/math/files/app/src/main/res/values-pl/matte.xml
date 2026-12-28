@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="matte_search_hint">szukaj</string>
+    <string name="matte_result">Wynik</string>
+    <string name="matte_from">Z</string>
+    <string name="matte_to">Na</string>
+</resources>
