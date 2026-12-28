@@ -1,0 +1,359 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index ff571ef0aa7d0f406067f6c5abe792cbbf5eb2a1..02be339ab9432c88af2fdd056850f376152efb07 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -26,9 +26,10 @@ fun hasSigningVars(): Boolean {
+ 
+ android {
+     compileSdk = project.libs.versions.app.build.compileSDKVersion.get().toInt()
++    buildToolsVersion = "36.0.0"
+ 
+     defaultConfig {
+-        applicationId = project.property("APP_ID").toString()
++        applicationId = project.property("APP_ID").toString() + ".matte"
+         minSdk = project.libs.versions.app.build.minimumSDK.get().toInt()
+         targetSdk = project.libs.versions.app.build.targetSDK.get().toInt()
+         versionName = project.property("VERSION_NAME").toString()
+diff --git a/app/src/main/kotlin/org/fossify/clock/App.kt b/app/src/main/kotlin/org/fossify/clock/App.kt
+index fc9a27e2e0213df36ec8ff221b5fa37f4d06d2d7..70c92fa63e708d482f26cdd738b312fc208e6582 100644
+--- a/app/src/main/kotlin/org/fossify/clock/App.kt
++++ b/app/src/main/kotlin/org/fossify/clock/App.kt
+@@ -1,5 +1,6 @@
+ package org.fossify.clock
+ 
++import org.fossify.clock.helpers.setupMatteStyle
+ import android.os.CountDownTimer
+ import android.os.Handler
+ import android.os.Looper
+@@ -32,6 +33,7 @@ class App : FossifyApp(), LifecycleObserver {
+     private var countDownTimers = mutableMapOf<Int, CountDownTimer>()
+ 
+     override fun onCreate() {
++        setupMatteStyle()
+         super.onCreate()
+         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
+         EventBus.getDefault().register(this)
+diff --git a/app/src/main/kotlin/org/fossify/clock/activities/AlarmActivity.kt b/app/src/main/kotlin/org/fossify/clock/activities/AlarmActivity.kt
+index 5dde6663506cc71fe941d63f6a65c3b5dcbbbefe..99985d8db091a794ec0bfe03ecf3619b72184e7d 100644
+--- a/app/src/main/kotlin/org/fossify/clock/activities/AlarmActivity.kt
++++ b/app/src/main/kotlin/org/fossify/clock/activities/AlarmActivity.kt
+@@ -1,5 +1,6 @@
+ package org.fossify.clock.activities
+ 
++import org.fossify.clock.helpers.applyMatteStyle
+ import android.annotation.SuppressLint
+ import android.content.Intent
+ import android.content.res.Configuration
+@@ -75,6 +76,7 @@ class AlarmActivity : SimpleActivity() {
+             makeAmPmSmaller = false
+         )
+ 
++        binding.applyMatteStyle(hasLabel = alarm!!.label.isNotEmpty())
+         setupAlarmButtons()
+         EventBus.getDefault().register(this)
+     }
+diff --git a/app/src/main/kotlin/org/fossify/clock/activities/MainActivity.kt b/app/src/main/kotlin/org/fossify/clock/activities/MainActivity.kt
+index 44d6a7bc1e9d34d2b91f92c784273ae62d20567b..bad1af91ed3f69a27027ef3c1fed1e6490487c45 100644
+--- a/app/src/main/kotlin/org/fossify/clock/activities/MainActivity.kt
++++ b/app/src/main/kotlin/org/fossify/clock/activities/MainActivity.kt
+@@ -48,7 +48,7 @@ import org.fossify.commons.extensions.onTabSelectionChanged
+ import org.fossify.commons.extensions.shortcutManager
+ import org.fossify.commons.extensions.storeNewYourAlarmSound
+ import org.fossify.commons.extensions.toast
+-import org.fossify.commons.extensions.updateBottomTabItemColors
++import org.fossify.clock.helpers.updateBottomTabItemColors
+ import org.fossify.commons.extensions.viewBinding
+ import org.fossify.commons.helpers.LICENSE_AUTOFITTEXTVIEW
+ import org.fossify.commons.helpers.LICENSE_NUMBER_PICKER
+diff --git a/app/src/main/kotlin/org/fossify/clock/adapters/AlarmsAdapter.kt b/app/src/main/kotlin/org/fossify/clock/adapters/AlarmsAdapter.kt
+index c29d72fe699f0244af98dd8a6606147a6d47e8ad..ffd610c3b40d70c64ca3d67351c53f1b7a53514e 100644
+--- a/app/src/main/kotlin/org/fossify/clock/adapters/AlarmsAdapter.kt
++++ b/app/src/main/kotlin/org/fossify/clock/adapters/AlarmsAdapter.kt
+@@ -1,5 +1,8 @@
+ package org.fossify.clock.adapters
+ 
++import org.fossify.clock.helpers.applyMatteStyle
++import org.fossify.clock.helpers.refreshFrames
++import org.fossify.clock.helpers.refreshFramesOnChange
+ import android.annotation.SuppressLint
+ import android.view.Menu
+ import android.view.MotionEvent
+@@ -43,6 +46,7 @@ class AlarmsAdapter(
+ 
+     init {
+         setupDragListener(true)
++        refreshFramesOnChange(recyclerView)
+         val touchHelper = ItemTouchHelper(ItemMoveCallback(this))
+         touchHelper.attachToRecyclerView(recyclerView)
+ 
+@@ -85,7 +89,7 @@ class AlarmsAdapter(
+         notifyDataSetChanged()
+     }
+ 
+-    override fun onRowClear(myViewHolder: ViewHolder?) {}
++    override fun onRowClear(myViewHolder: ViewHolder?) = refreshFrames(recyclerView)
+ 
+     override fun onRowSelected(myViewHolder: ViewHolder?) {}
+ 
+@@ -163,6 +167,7 @@ class AlarmsAdapter(
+             alarmSwitch.setOnClickListener {
+                 toggleAlarm(binding = this, alarm = alarm)
+             }
++            applyMatteStyle(holder.layoutPosition, alarms.size)
+         }
+     }
+ 
+diff --git a/app/src/main/kotlin/org/fossify/clock/adapters/StopwatchAdapter.kt b/app/src/main/kotlin/org/fossify/clock/adapters/StopwatchAdapter.kt
+index a8f5544e68c912b710c05e79ad2032f4614fa90d..a9a5069dff58ad31f72d16bae2713aebbfba0099 100644
+--- a/app/src/main/kotlin/org/fossify/clock/adapters/StopwatchAdapter.kt
++++ b/app/src/main/kotlin/org/fossify/clock/adapters/StopwatchAdapter.kt
+@@ -1,5 +1,7 @@
+ package org.fossify.clock.adapters
+ 
++import org.fossify.clock.helpers.applyMatteStyle
++import org.fossify.clock.helpers.refreshFramesOnChange
+ import android.view.Menu
+ import android.view.View
+ import android.view.ViewGroup
+@@ -29,6 +31,7 @@ class StopwatchAdapter(
+     init {
+         setHasStableIds(true)
+         recyclerView.itemAnimator = null
++        refreshFramesOnChange(recyclerView)
+     }
+ 
+     override fun getActionMenuId() = 0
+@@ -61,6 +64,7 @@ class StopwatchAdapter(
+         val lap = getItem(position)
+         holder.bindView(lap, false, false) { itemView, layoutPosition ->
+             setupView(itemView, lap)
++            ItemLapBinding.bind(itemView).applyMatteStyle(layoutPosition, itemCount)
+         }
+         bindViewHolder(holder)
+     }
+diff --git a/app/src/main/kotlin/org/fossify/clock/adapters/TimeZonesAdapter.kt b/app/src/main/kotlin/org/fossify/clock/adapters/TimeZonesAdapter.kt
+index ecdf6e50ffdf21254e29bd81fcecb4c09c53ffaa..e61feaccc1ba9ad58f3fdbb3e7918493def1fefa 100644
+--- a/app/src/main/kotlin/org/fossify/clock/adapters/TimeZonesAdapter.kt
++++ b/app/src/main/kotlin/org/fossify/clock/adapters/TimeZonesAdapter.kt
+@@ -1,5 +1,7 @@
+ package org.fossify.clock.adapters
+ 
++import org.fossify.clock.helpers.applyMatteStyle
++import org.fossify.clock.helpers.refreshFramesOnChange
+ import android.annotation.SuppressLint
+ import android.view.Menu
+ import android.view.View
+@@ -26,6 +28,7 @@ class TimeZonesAdapter(activity: SimpleActivity, var timeZones: ArrayList<MyTime
+ 
+     init {
+         setupDragListener(true)
++        refreshFramesOnChange(recyclerView)
+     }
+ 
+     override fun getActionMenuId() = R.menu.cab_timezones
+@@ -62,6 +65,7 @@ class TimeZonesAdapter(activity: SimpleActivity, var timeZones: ArrayList<MyTime
+         val timeZone = timeZones[position]
+         holder.bindView(timeZone, true, true) { itemView, layoutPosition ->
+             setupView(itemView, timeZone)
++            ItemTimeZoneBinding.bind(itemView).applyMatteStyle(layoutPosition, itemCount)
+         }
+         bindViewHolder(holder)
+     }
+diff --git a/app/src/main/kotlin/org/fossify/clock/adapters/TimerAdapter.kt b/app/src/main/kotlin/org/fossify/clock/adapters/TimerAdapter.kt
+index 052bb3aae9a57b211c248e006cb88fa63e477134..a1e1d07f2fd890e9f5f55b3a0c7ac6d255ab8759 100644
+--- a/app/src/main/kotlin/org/fossify/clock/adapters/TimerAdapter.kt
++++ b/app/src/main/kotlin/org/fossify/clock/adapters/TimerAdapter.kt
+@@ -1,5 +1,8 @@
+ package org.fossify.clock.adapters
+ 
++import org.fossify.clock.helpers.applyMatteStyle
++import org.fossify.clock.helpers.refreshFrames
++import org.fossify.clock.helpers.refreshFramesOnChange
+ import android.annotation.SuppressLint
+ import android.view.Menu
+ import android.view.MotionEvent
+@@ -69,6 +72,7 @@ class TimerAdapter(
+     init {
+         setupDragListener(true)
+         setHasStableIds(true)
++        refreshFramesOnChange(recyclerView)
+ 
+         val touchHelper = ItemTouchHelper(ItemMoveCallback(this))
+         touchHelper.attachToRecyclerView(recyclerView)
+@@ -137,7 +141,7 @@ class TimerAdapter(
+         notifyDataSetChanged()
+     }
+ 
+-    override fun onRowClear(myViewHolder: MyRecyclerViewAdapter.ViewHolder?) {}
++    override fun onRowClear(myViewHolder: MyRecyclerViewAdapter.ViewHolder?) = refreshFrames(recyclerView)
+ 
+     override fun onRowSelected(myViewHolder: MyRecyclerViewAdapter.ViewHolder?) {}
+ 
+@@ -215,6 +219,7 @@ class TimerAdapter(
+                     color = textColor
+                 )
+             )
++            applyMatteStyle(timer, holder.layoutPosition, itemCount)
+         }
+     }
+ 
+diff --git a/app/src/main/kotlin/org/fossify/clock/fragments/ClockFragment.kt b/app/src/main/kotlin/org/fossify/clock/fragments/ClockFragment.kt
+index 6e5985a464a21bcd9278a4c730978f459d3e7b30..1087e8bc1ed419a49712ba2e9aac4f8bf32ced02 100644
+--- a/app/src/main/kotlin/org/fossify/clock/fragments/ClockFragment.kt
++++ b/app/src/main/kotlin/org/fossify/clock/fragments/ClockFragment.kt
+@@ -1,5 +1,6 @@
+ package org.fossify.clock.fragments
+ 
++import org.fossify.clock.helpers.applyMatteStyle
+ import android.os.Bundle
+ import android.os.Handler
+ import android.os.Looper
+@@ -42,6 +43,7 @@ class ClockFragment : Fragment() {
+         savedInstanceState: Bundle?,
+     ): View {
+         binding = FragmentClockBinding.inflate(inflater, container, false)
++        binding.applyMatteStyle()
+         return binding.root
+     }
+ 
+diff --git a/app/src/main/kotlin/org/fossify/clock/fragments/StopwatchFragment.kt b/app/src/main/kotlin/org/fossify/clock/fragments/StopwatchFragment.kt
+index b1472ca0153fec68628e62a2b856074505bb1bc2..6552ded44dbb56ce8b53af32a803d6b6a61bc40a 100644
+--- a/app/src/main/kotlin/org/fossify/clock/fragments/StopwatchFragment.kt
++++ b/app/src/main/kotlin/org/fossify/clock/fragments/StopwatchFragment.kt
+@@ -1,5 +1,6 @@
+ package org.fossify.clock.fragments
+ 
++import org.fossify.clock.helpers.applyMatteStyle
+ import android.graphics.Bitmap
+ import android.graphics.Color
+ import android.graphics.Matrix
+@@ -284,6 +285,7 @@ class StopwatchFragment : Fragment() {
+ 
+         override fun onStateChanged(state: Stopwatch.State) {
+             updateIcons(state)
++            binding.applyMatteStyle(isRunning = state == Stopwatch.State.RUNNING)
+             binding.stopwatchLap.beVisibleIf(state == Stopwatch.State.RUNNING)
+             binding.stopwatchReset.beVisibleIf(state != Stopwatch.State.STOPPED)
+         }
+diff --git a/app/src/main/res/drawable/circle_background_filled.xml b/app/src/main/res/drawable/circle_background_filled.xml
+index 653e6ea566b8df576217ffb61ad3b65c4a05b3b0..38aefca05e4eee548b0cb78167f4027809e19b04 100644
+--- a/app/src/main/res/drawable/circle_background_filled.xml
++++ b/app/src/main/res/drawable/circle_background_filled.xml
+@@ -1,7 +1,7 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <shape
+     xmlns:android="http://schemas.android.com/apk/res/android"
+-    android:shape="oval">
++    android:shape="rectangle">
+ 
+     <stroke
+         android:width="1dp"
+diff --git a/app/src/main/res/drawable/circle_background_stroke.xml b/app/src/main/res/drawable/circle_background_stroke.xml
+index 62a4697a293616b3e26a5621914cd579e322c704..7154eb8467f55680a887e53e243365ea1962ab85 100644
+--- a/app/src/main/res/drawable/circle_background_stroke.xml
++++ b/app/src/main/res/drawable/circle_background_stroke.xml
+@@ -1,7 +1,7 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <shape
+     xmlns:android="http://schemas.android.com/apk/res/android"
+-    android:shape="oval">
++    android:shape="rectangle">
+ 
+     <stroke
+         android:width="1dp"
+diff --git a/app/src/main/res/drawable/pulsing_background.xml b/app/src/main/res/drawable/pulsing_background.xml
+index d18004da8f20cbab13496c0f93e371e9ad775b31..f9b9feef86072fa8e0e9c04bb9c2da1fa068a5ec 100644
+--- a/app/src/main/res/drawable/pulsing_background.xml
++++ b/app/src/main/res/drawable/pulsing_background.xml
+@@ -1,7 +1,7 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <shape
+     xmlns:android="http://schemas.android.com/apk/res/android"
+-    android:shape="oval">
++    android:shape="rectangle">
+ 
+     <solid
+         android:color="@android:color/white"/>
+diff --git a/app/src/main/res/layout/activity_main.xml b/app/src/main/res/layout/activity_main.xml
+index 5db3ec21eb8895e54e8f560c9b25ead6d60f0201..22e7884688afeb0eca363eb97ad8febb900b3af3 100644
+--- a/app/src/main/res/layout/activity_main.xml
++++ b/app/src/main/res/layout/activity_main.xml
+@@ -38,7 +38,9 @@
+             android:layout_height="wrap_content"
+             android:layout_alignParentBottom="true"
+             app:tabIndicator="@null"
+-            app:tabMinWidth="150dp"
++            app:tabMinWidth="0dp"
++            app:tabPaddingEnd="0dp"
++            app:tabPaddingStart="0dp"
+             app:tabRippleColor="@null" />
+ 
+     </RelativeLayout>
+diff --git a/app/src/main/res/layout/fragment_alarm.xml b/app/src/main/res/layout/fragment_alarm.xml
+index dce8207e8d9445bfbd001d8810abcbf28f1a63e5..f2ba2f4a03d7a1e26c8cc77d532826e0c6e15079 100644
+--- a/app/src/main/res/layout/fragment_alarm.xml
++++ b/app/src/main/res/layout/fragment_alarm.xml
+@@ -46,6 +46,7 @@
+         android:layout_height="wrap_content"
+         android:layout_gravity="bottom|end"
+         android:layout_margin="@dimen/activity_margin"
+-        android:src="@drawable/ic_plus_vector" />
++        android:src="@drawable/ic_plus_vector"
++        app:shapeAppearanceOverlay="@style/MatteFabShape" />
+ 
+ </androidx.coordinatorlayout.widget.CoordinatorLayout>
+diff --git a/app/src/main/res/layout/fragment_clock.xml b/app/src/main/res/layout/fragment_clock.xml
+index b6affe50b2e3b1dee381ba163ab2fbda27249a2a..7277fbafe434f72d238bf9d4e894c15a42cd7f9b 100644
+--- a/app/src/main/res/layout/fragment_clock.xml
++++ b/app/src/main/res/layout/fragment_clock.xml
+@@ -73,6 +73,7 @@
+         android:layout_height="wrap_content"
+         android:layout_gravity="bottom|end"
+         android:layout_margin="@dimen/activity_margin"
+-        android:src="@drawable/ic_plus_vector" />
++        android:src="@drawable/ic_plus_vector"
++        app:shapeAppearanceOverlay="@style/MatteFabShape" />
+ 
+ </androidx.coordinatorlayout.widget.CoordinatorLayout>
+diff --git a/app/src/main/res/layout/fragment_timer.xml b/app/src/main/res/layout/fragment_timer.xml
+index bd3a5a5cfd8d05371bfe0293cab96f1a21807b2f..fc75468eef1d4e08e643b750c04a536c84bc37d7 100644
+--- a/app/src/main/res/layout/fragment_timer.xml
++++ b/app/src/main/res/layout/fragment_timer.xml
+@@ -54,7 +54,8 @@
+         app:backgroundTint="@color/color_primary"
+         app:layout_constraintBottom_toBottomOf="parent"
+         app:layout_constraintEnd_toEndOf="parent"
+-        app:rippleColor="@color/pressed_item_foreground" />
++        app:rippleColor="@color/pressed_item_foreground"
++        app:shapeAppearanceOverlay="@style/MatteFabShape" />
+ 
+ </androidx.constraintlayout.widget.ConstraintLayout>
+ 
+diff --git a/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml b/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+index 644bfcc2cdadba884226554b5ea7df3c44d18208..5b101d0132444d6a4a03a33776eef2a1a0157ec7 100644
+--- a/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
++++ b/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+@@ -1,6 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+-    <background android:drawable="@color/color_primary" />
+-    <foreground android:drawable="@drawable/ic_launcher_foreground" />
++    <background android:drawable="@color/matte_background" />
++    <foreground android:drawable="@drawable/ic_matte_foreground" />
+     <monochrome android:drawable="@drawable/ic_launcher_monochrome" />
+ </adaptive-icon>
+diff --git a/app/src/main/res/values/dimens.xml b/app/src/main/res/values/dimens.xml
+index 59c03091ffbeb63300c7331336b9524d16ab4e1c..b371d5dcf3351a28c19067932275be7faa1089e6 100644
+--- a/app/src/main/res/values/dimens.xml
++++ b/app/src/main/res/values/dimens.xml
+@@ -12,8 +12,8 @@
+     <dimen name="textview_drawable_size">24dp</dimen>
+     <dimen name="drag_handle_size">40dp</dimen>
+ 
+-    <dimen name="clock_text_size">80sp</dimen>
+-    <dimen name="alarm_text_size">60sp</dimen>
++    <dimen name="clock_text_size">64sp</dimen>
++    <dimen name="alarm_text_size">40sp</dimen>
+     <dimen name="timer_text_size">@dimen/alarm_text_size</dimen>
+     <dimen name="stopwatch_text_size">80sp</dimen>
+     <dimen name="widget_time_text_size_small">48sp</dimen>

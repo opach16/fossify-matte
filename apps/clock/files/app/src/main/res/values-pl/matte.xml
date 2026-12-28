@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="matte_search_hint">szukaj</string>
+    <string name="matte_alarms">Alarmy</string>
+    <string name="matte_timers">Minutniki</string>
+    <string name="matte_laps">Okrążenia</string>
+    <string name="matte_time_zones">Strefy czasowe</string>
+</resources>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- used only by the shared code, there is no search here -->
+    <string name="matte_search_hint">search</string>
+    <string name="matte_alarms">Alarms</string>
+    <string name="matte_timers">Timers</string>
+    <string name="matte_laps">Laps</string>
+    <string name="matte_time_zones">Time zones</string>
+    <!-- the sliders and cursors follow the theme, that is green by default -->
+    <color name="color_primary">@color/matte_accent</color>
+    <color name="color_accent">@color/matte_accent</color>
+    <!-- commons use this theme for every primary color that is not in their palette -->
+    <style name="AppTheme.Green_900_core" parent="AppTheme.Base.Core">
+        <item name="colorPrimary">@color/matte_accent</item>
+        <item name="colorPrimaryDark">@color/matte_accent</item>
+        <item name="colorAccent">@color/matte_accent</item>
+    </style>
+</resources>
