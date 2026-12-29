@@ -15,21 +15,23 @@ index ff571ef0aa7d0f406067f6c5abe792cbbf5eb2a1..02be339ab9432c88af2fdd056850f376
          targetSdk = project.libs.versions.app.build.targetSDK.get().toInt()
          versionName = project.property("VERSION_NAME").toString()
 diff --git a/app/src/main/kotlin/org/fossify/clock/App.kt b/app/src/main/kotlin/org/fossify/clock/App.kt
-index fc9a27e2e0213df36ec8ff221b5fa37f4d06d2d7..70c92fa63e708d482f26cdd738b312fc208e6582 100644
+index fc9a27e2e0213df36ec8ff221b5fa37f4d06d2d7..3a4cf67b6fb5421ddd7d4936839f33c126eebc90 100644
 --- a/app/src/main/kotlin/org/fossify/clock/App.kt
 +++ b/app/src/main/kotlin/org/fossify/clock/App.kt
-@@ -1,5 +1,6 @@
+@@ -1,5 +1,7 @@
  package org.fossify.clock
  
++import org.fossify.clock.helpers.setupMatteGlass
 +import org.fossify.clock.helpers.setupMatteStyle
  import android.os.CountDownTimer
  import android.os.Handler
  import android.os.Looper
-@@ -32,6 +33,7 @@ class App : FossifyApp(), LifecycleObserver {
+@@ -32,6 +34,8 @@ class App : FossifyApp(), LifecycleObserver {
      private var countDownTimers = mutableMapOf<Int, CountDownTimer>()
  
      override fun onCreate() {
 +        setupMatteStyle()
++        setupMatteGlass()
          super.onCreate()
          ProcessLifecycleOwner.get().lifecycle.addObserver(this)
          EventBus.getDefault().register(this)
@@ -53,49 +55,61 @@ index 5dde6663506cc71fe941d63f6a65c3b5dcbbbefe..99985d8db091a794ec0bfe03ecf3619b
          EventBus.getDefault().register(this)
      }
 diff --git a/app/src/main/kotlin/org/fossify/clock/activities/MainActivity.kt b/app/src/main/kotlin/org/fossify/clock/activities/MainActivity.kt
-index 44d6a7bc1e9d34d2b91f92c784273ae62d20567b..bad1af91ed3f69a27027ef3c1fed1e6490487c45 100644
+index 44d6a7bc1e9d34d2b91f92c784273ae62d20567b..33e9f2d8fe2a113effeb0aa551bed6a3b99d7090 100644
 --- a/app/src/main/kotlin/org/fossify/clock/activities/MainActivity.kt
 +++ b/app/src/main/kotlin/org/fossify/clock/activities/MainActivity.kt
-@@ -48,7 +48,7 @@ import org.fossify.commons.extensions.onTabSelectionChanged
+@@ -8,7 +8,6 @@ import android.graphics.drawable.LayerDrawable
+ import android.os.Bundle
+ import android.view.WindowManager
+ import androidx.core.graphics.drawable.toDrawable
+-import me.grantland.widget.AutofitHelper
+ import org.fossify.clock.BuildConfig
+ import org.fossify.clock.R
+ import org.fossify.clock.adapters.ViewPagerAdapter
+@@ -48,7 +47,8 @@ import org.fossify.commons.extensions.onTabSelectionChanged
  import org.fossify.commons.extensions.shortcutManager
  import org.fossify.commons.extensions.storeNewYourAlarmSound
  import org.fossify.commons.extensions.toast
 -import org.fossify.commons.extensions.updateBottomTabItemColors
-+import org.fossify.clock.helpers.updateBottomTabItemColors
++import org.fossify.clock.helpers.applyMatteStyle
++import org.fossify.clock.helpers.updateGlassTab as updateBottomTabItemColors
  import org.fossify.commons.extensions.viewBinding
  import org.fossify.commons.helpers.LICENSE_AUTOFITTEXTVIEW
  import org.fossify.commons.helpers.LICENSE_NUMBER_PICKER
+@@ -71,11 +71,12 @@ class MainActivity : SimpleActivity() {
+         setupOptionsMenu()
+         refreshMenuItems()
+ 
+-        setupEdgeToEdge(padBottomImeAndSystem = listOf(binding.mainTabsHolder))
++        setupEdgeToEdge()
+ 
+         storeStateVariables()
+         initFragments()
+         setupTabs()
++        binding.applyMatteStyle()
+         updateWidgets()
+         migrateFirstDayOfWeek()
+         ensureBackgroundThread {
+@@ -287,7 +288,6 @@ class MainActivity : SimpleActivity() {
+                     customView?.let { BottomTablayoutItemBinding.bind(it) }?.apply {
+                         tabItemIcon.setImageDrawable(getDrawable(drawableId))
+                         tabItemLabel.setText(tabLabels[i])
+-                        AutofitHelper.create(tabItemLabel)
+                         binding.mainTabsHolder.addTab(this@tab)
+                     }
+                 }
 diff --git a/app/src/main/kotlin/org/fossify/clock/adapters/AlarmsAdapter.kt b/app/src/main/kotlin/org/fossify/clock/adapters/AlarmsAdapter.kt
-index c29d72fe699f0244af98dd8a6606147a6d47e8ad..ffd610c3b40d70c64ca3d67351c53f1b7a53514e 100644
+index c29d72fe699f0244af98dd8a6606147a6d47e8ad..a20be908150facbb5050b580f07f47971778b7ef 100644
 --- a/app/src/main/kotlin/org/fossify/clock/adapters/AlarmsAdapter.kt
 +++ b/app/src/main/kotlin/org/fossify/clock/adapters/AlarmsAdapter.kt
-@@ -1,5 +1,8 @@
+@@ -1,5 +1,6 @@
  package org.fossify.clock.adapters
  
 +import org.fossify.clock.helpers.applyMatteStyle
-+import org.fossify.clock.helpers.refreshFrames
-+import org.fossify.clock.helpers.refreshFramesOnChange
  import android.annotation.SuppressLint
  import android.view.Menu
  import android.view.MotionEvent
-@@ -43,6 +46,7 @@ class AlarmsAdapter(
- 
-     init {
-         setupDragListener(true)
-+        refreshFramesOnChange(recyclerView)
-         val touchHelper = ItemTouchHelper(ItemMoveCallback(this))
-         touchHelper.attachToRecyclerView(recyclerView)
- 
-@@ -85,7 +89,7 @@ class AlarmsAdapter(
-         notifyDataSetChanged()
-     }
- 
--    override fun onRowClear(myViewHolder: ViewHolder?) {}
-+    override fun onRowClear(myViewHolder: ViewHolder?) = refreshFrames(recyclerView)
- 
-     override fun onRowSelected(myViewHolder: ViewHolder?) {}
- 
-@@ -163,6 +167,7 @@ class AlarmsAdapter(
+@@ -163,6 +164,7 @@ class AlarmsAdapter(
              alarmSwitch.setOnClickListener {
                  toggleAlarm(binding = this, alarm = alarm)
              }
@@ -104,26 +118,17 @@ index c29d72fe699f0244af98dd8a6606147a6d47e8ad..ffd610c3b40d70c64ca3d67351c53f1b
      }
  
 diff --git a/app/src/main/kotlin/org/fossify/clock/adapters/StopwatchAdapter.kt b/app/src/main/kotlin/org/fossify/clock/adapters/StopwatchAdapter.kt
-index a8f5544e68c912b710c05e79ad2032f4614fa90d..a9a5069dff58ad31f72d16bae2713aebbfba0099 100644
+index a8f5544e68c912b710c05e79ad2032f4614fa90d..4888e65c68e91b53536b089a8c28b58b1ce634cd 100644
 --- a/app/src/main/kotlin/org/fossify/clock/adapters/StopwatchAdapter.kt
 +++ b/app/src/main/kotlin/org/fossify/clock/adapters/StopwatchAdapter.kt
-@@ -1,5 +1,7 @@
+@@ -1,5 +1,6 @@
  package org.fossify.clock.adapters
  
 +import org.fossify.clock.helpers.applyMatteStyle
-+import org.fossify.clock.helpers.refreshFramesOnChange
  import android.view.Menu
  import android.view.View
  import android.view.ViewGroup
-@@ -29,6 +31,7 @@ class StopwatchAdapter(
-     init {
-         setHasStableIds(true)
-         recyclerView.itemAnimator = null
-+        refreshFramesOnChange(recyclerView)
-     }
- 
-     override fun getActionMenuId() = 0
-@@ -61,6 +64,7 @@ class StopwatchAdapter(
+@@ -61,6 +62,7 @@ class StopwatchAdapter(
          val lap = getItem(position)
          holder.bindView(lap, false, false) { itemView, layoutPosition ->
              setupView(itemView, lap)
@@ -132,26 +137,17 @@ index a8f5544e68c912b710c05e79ad2032f4614fa90d..a9a5069dff58ad31f72d16bae2713aeb
          bindViewHolder(holder)
      }
 diff --git a/app/src/main/kotlin/org/fossify/clock/adapters/TimeZonesAdapter.kt b/app/src/main/kotlin/org/fossify/clock/adapters/TimeZonesAdapter.kt
-index ecdf6e50ffdf21254e29bd81fcecb4c09c53ffaa..e61feaccc1ba9ad58f3fdbb3e7918493def1fefa 100644
+index ecdf6e50ffdf21254e29bd81fcecb4c09c53ffaa..1ea7a618be379cd4f974dd9699bf1531246359c4 100644
 --- a/app/src/main/kotlin/org/fossify/clock/adapters/TimeZonesAdapter.kt
 +++ b/app/src/main/kotlin/org/fossify/clock/adapters/TimeZonesAdapter.kt
-@@ -1,5 +1,7 @@
+@@ -1,5 +1,6 @@
  package org.fossify.clock.adapters
  
 +import org.fossify.clock.helpers.applyMatteStyle
-+import org.fossify.clock.helpers.refreshFramesOnChange
  import android.annotation.SuppressLint
  import android.view.Menu
  import android.view.View
-@@ -26,6 +28,7 @@ class TimeZonesAdapter(activity: SimpleActivity, var timeZones: ArrayList<MyTime
- 
-     init {
-         setupDragListener(true)
-+        refreshFramesOnChange(recyclerView)
-     }
- 
-     override fun getActionMenuId() = R.menu.cab_timezones
-@@ -62,6 +65,7 @@ class TimeZonesAdapter(activity: SimpleActivity, var timeZones: ArrayList<MyTime
+@@ -62,6 +63,7 @@ class TimeZonesAdapter(activity: SimpleActivity, var timeZones: ArrayList<MyTime
          val timeZone = timeZones[position]
          holder.bindView(timeZone, true, true) { itemView, layoutPosition ->
              setupView(itemView, timeZone)
@@ -160,36 +156,17 @@ index ecdf6e50ffdf21254e29bd81fcecb4c09c53ffaa..e61feaccc1ba9ad58f3fdbb3e7918493
          bindViewHolder(holder)
      }
 diff --git a/app/src/main/kotlin/org/fossify/clock/adapters/TimerAdapter.kt b/app/src/main/kotlin/org/fossify/clock/adapters/TimerAdapter.kt
-index 052bb3aae9a57b211c248e006cb88fa63e477134..a1e1d07f2fd890e9f5f55b3a0c7ac6d255ab8759 100644
+index 052bb3aae9a57b211c248e006cb88fa63e477134..c1dd0cb5f6dd88f3ca46c8052bf999780f82150e 100644
 --- a/app/src/main/kotlin/org/fossify/clock/adapters/TimerAdapter.kt
 +++ b/app/src/main/kotlin/org/fossify/clock/adapters/TimerAdapter.kt
-@@ -1,5 +1,8 @@
+@@ -1,5 +1,6 @@
  package org.fossify.clock.adapters
  
 +import org.fossify.clock.helpers.applyMatteStyle
-+import org.fossify.clock.helpers.refreshFrames
-+import org.fossify.clock.helpers.refreshFramesOnChange
  import android.annotation.SuppressLint
  import android.view.Menu
  import android.view.MotionEvent
-@@ -69,6 +72,7 @@ class TimerAdapter(
-     init {
-         setupDragListener(true)
-         setHasStableIds(true)
-+        refreshFramesOnChange(recyclerView)
- 
-         val touchHelper = ItemTouchHelper(ItemMoveCallback(this))
-         touchHelper.attachToRecyclerView(recyclerView)
-@@ -137,7 +141,7 @@ class TimerAdapter(
-         notifyDataSetChanged()
-     }
- 
--    override fun onRowClear(myViewHolder: MyRecyclerViewAdapter.ViewHolder?) {}
-+    override fun onRowClear(myViewHolder: MyRecyclerViewAdapter.ViewHolder?) = refreshFrames(recyclerView)
- 
-     override fun onRowSelected(myViewHolder: MyRecyclerViewAdapter.ViewHolder?) {}
- 
-@@ -215,6 +219,7 @@ class TimerAdapter(
+@@ -215,6 +216,7 @@ class TimerAdapter(
                      color = textColor
                  )
              )
@@ -235,6 +212,19 @@ index b1472ca0153fec68628e62a2b856074505bb1bc2..6552ded44dbb56ce8b53af32a803d6b6
              binding.stopwatchLap.beVisibleIf(state == Stopwatch.State.RUNNING)
              binding.stopwatchReset.beVisibleIf(state != Stopwatch.State.STOPPED)
          }
+diff --git a/app/src/main/kotlin/org/fossify/clock/views/AutoFitTextView.kt b/app/src/main/kotlin/org/fossify/clock/views/AutoFitTextView.kt
+index a0929f2fcfe0fd886bb9c27f3edd23a327723c82..9d8e36fc917647614b6351f36c854f9ef41cd039 100644
+--- a/app/src/main/kotlin/org/fossify/clock/views/AutoFitTextView.kt
++++ b/app/src/main/kotlin/org/fossify/clock/views/AutoFitTextView.kt
+@@ -22,7 +22,7 @@ class AutoFitTextView @JvmOverloads constructor(
+         if (!isInEditMode) context.applyFontToTextView(this)
+     }
+ 
+-    private var originalTextSize: Float = textSize
++    var originalTextSize: Float = textSize
+     private var originalWidth: Int = 0
+ 
+     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
 diff --git a/app/src/main/res/drawable/circle_background_filled.xml b/app/src/main/res/drawable/circle_background_filled.xml
 index 653e6ea566b8df576217ffb61ad3b65c4a05b3b0..38aefca05e4eee548b0cb78167f4027809e19b04 100644
 --- a/app/src/main/res/drawable/circle_background_filled.xml
@@ -275,20 +265,47 @@ index d18004da8f20cbab13496c0f93e371e9ad775b31..f9b9feef86072fa8e0e9c04bb9c2da1f
      <solid
          android:color="@android:color/white"/>
 diff --git a/app/src/main/res/layout/activity_main.xml b/app/src/main/res/layout/activity_main.xml
-index 5db3ec21eb8895e54e8f560c9b25ead6d60f0201..22e7884688afeb0eca363eb97ad8febb900b3af3 100644
+index 5db3ec21eb8895e54e8f560c9b25ead6d60f0201..0e1e6040b15e0835310554c5dd09c7e72941853f 100644
 --- a/app/src/main/res/layout/activity_main.xml
 +++ b/app/src/main/res/layout/activity_main.xml
-@@ -38,7 +38,9 @@
-             android:layout_height="wrap_content"
-             android:layout_alignParentBottom="true"
-             app:tabIndicator="@null"
--            app:tabMinWidth="150dp"
+@@ -18,6 +18,18 @@
+             app:menu="@menu/menu"
+             app:titleTextAppearance="@style/AppTheme.ActionBar.TitleTextStyle" />
+ 
++        <com.google.android.material.tabs.TabLayout
++            android:id="@+id/main_tabs_holder"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            app:tabGravity="start"
++            app:tabIndicator="@null"
 +            app:tabMinWidth="0dp"
++            app:tabMode="scrollable"
 +            app:tabPaddingEnd="0dp"
 +            app:tabPaddingStart="0dp"
-             app:tabRippleColor="@null" />
++            app:tabRippleColor="@null" />
++
+     </org.fossify.commons.views.MyAppBarLayout>
+ 
+     <RelativeLayout
+@@ -29,17 +41,7 @@
+         <com.duolingo.open.rtlviewpager.RtlViewPager
+             android:id="@+id/view_pager"
+             android:layout_width="match_parent"
+-            android:layout_height="match_parent"
+-            android:layout_above="@+id/main_tabs_holder" />
+-
+-        <com.google.android.material.tabs.TabLayout
+-            android:id="@+id/main_tabs_holder"
+-            android:layout_width="match_parent"
+-            android:layout_height="wrap_content"
+-            android:layout_alignParentBottom="true"
+-            app:tabIndicator="@null"
+-            app:tabMinWidth="150dp"
+-            app:tabRippleColor="@null" />
++            android:layout_height="match_parent" />
  
      </RelativeLayout>
+ </androidx.coordinatorlayout.widget.CoordinatorLayout>
 diff --git a/app/src/main/res/layout/fragment_alarm.xml b/app/src/main/res/layout/fragment_alarm.xml
 index dce8207e8d9445bfbd001d8810abcbf28f1a63e5..f2ba2f4a03d7a1e26c8cc77d532826e0c6e15079 100644
 --- a/app/src/main/res/layout/fragment_alarm.xml

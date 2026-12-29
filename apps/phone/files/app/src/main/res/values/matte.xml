@@ -3,7 +3,31 @@
 <resources>
     <string name="call_history_tab">History</string>
     <string name="matte_search_hint">name or number</string>
-    <string name="matte_results">Results</string>
-    <string name="matte_number">Number</string>
-    <string name="matte_call">Call</string>
+    <string name="matte_phone">Phone</string>
+    <string name="matte_dial">Call</string>
+    <string name="matte_erase">Delete digit</string>
+    <string name="matte_incoming">incoming</string>
+    <string name="matte_outgoing">outgoing</string>
+    <string name="matte_missed">missed</string>
+    <string name="matte_rejected">rejected</string>
+    <string name="matte_blocked">blocked</string>
+    <string name="matte_seconds">%d s</string>
+    <string name="matte_minutes">%d min</string>
+    <string name="matte_mute">Mute</string>
+    <string name="matte_speaker">Speaker</string>
+    <string name="matte_digits">Keys</string>
+    <string name="matte_hold">Hold</string>
+    <string name="matte_add">Add</string>
+    <string name="matte_swap">Swap</string>
+    <string name="matte_merge">Merge</string>
+    <string name="matte_people">People</string>
+    <string name="matte_end">End</string>
+    <plurals name="matte_times">
+        <item quantity="one">%d time</item>
+        <item quantity="other">%d times</item>
+    </plurals>
+    <plurals name="matte_missed_today">
+        <item quantity="one">%d missed today</item>
+        <item quantity="other">%d missed today</item>
+    </plurals>
 </resources>

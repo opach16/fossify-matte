@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="matte_search_hint">nazwa lub numer</string>
-    <string name="matte_results">Wyniki</string>
-    <string name="matte_phone">Telefon</string>
-    <string name="matte_messengers">Komunikatory</string>
-    <string name="matte_dates">Daty</string>
-    <string name="matte_saved_in">Zapisany w</string>
+    <string name="matte_search_hint">imię, numer albo firma</string>
+    <string name="matte_new_contact">Nowy kontakt</string>
+    <string name="matte_write">Napisz</string>
+    <plurals name="matte_people">
+        <item quantity="one">%d osoba</item>
+        <item quantity="few">%d osoby</item>
+        <item quantity="many">%d osób</item>
+        <item quantity="other">%d osoby</item>
+    </plurals>
 </resources>

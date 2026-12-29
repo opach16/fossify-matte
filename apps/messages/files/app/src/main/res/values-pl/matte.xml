@@ -1,10 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="matte_new">Nowe</string>
-    <string name="matte_earlier">Wcześniejsze</string>
-    <string name="matte_conversations">Rozmowy</string>
-    <string name="matte_message">Wiadomość</string>
-    <string name="matte_search_hint">nazwa lub treść</string>
-    <string name="matte_me">ja</string>
+    <string name="matte_all">Wszystkie</string>
+    <string name="matte_unread">Nieprzeczytane</string>
+    <string name="matte_archive">Archiwum</string>
+    <string name="matte_search_hint">szukaj w wiadomościach</string>
+    <string name="matte_me">Ty</string>
+    <plurals name="matte_unread_count">
+        <item quantity="one">%d nieprzeczytana</item>
+        <item quantity="few">%d nieprzeczytane</item>
+        <item quantity="many">%d nieprzeczytanych</item>
+        <item quantity="other">%d nieprzeczytanej</item>
+    </plurals>
     <string name="matte_new_message">Nowa wiadomość</string>
 </resources>

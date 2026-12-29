@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="matte_swap" type="id" />
+    <item name="matte_units" type="id" />
+</resources>

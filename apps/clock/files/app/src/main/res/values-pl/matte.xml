@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="matte_search_hint">szukaj</string>
-    <string name="matte_alarms">Alarmy</string>
-    <string name="matte_timers">Minutniki</string>
-    <string name="matte_laps">Okrążenia</string>
-    <string name="matte_time_zones">Strefy czasowe</string>
+    <string name="matte_new_alarm">Nowy alarm</string>
+    <string name="matte_new_time_zone">Dodaj strefę czasową</string>
+    <string name="matte_next_alarm">alarm %s</string>
+    <string name="matte_timer_of">z %s</string>
+    <string name="matte_start">Start</string>
+    <string name="matte_pause">Wstrzymaj</string>
+    <string name="matte_resume">Wznów</string>
+    <string name="matte_reset">Wyzeruj</string>
 </resources>

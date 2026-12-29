@@ -14,6 +14,34 @@ index 56a2ae6b37293db26b82d406f46166b7aaf39d85..a15e0d3a14e245fd38d3659757e87d05
          minSdk = project.libs.versions.app.build.minimumSDK.get().toInt()
          targetSdk = project.libs.versions.app.build.targetSDK.get().toInt()
          versionName = project.property("VERSION_NAME").toString()
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index 2684edd7f7efd0248ee37f8737a37c092bc40558..5e66ebc478b474dd89b053f0b9d83f9f8af2504f 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -14,6 +14,9 @@
+     <queries>
+         <package android:name="org.fossify.filemanager.debug" />
+         <package android:name="org.fossify.filemanager" />
++        <intent>
++            <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
++        </intent>
+     </queries>
+ 
+     <application
+@@ -138,6 +141,13 @@
+             </intent-filter>
+         </activity>
+ 
++        <activity
++            android:name=".activities.ResourcesActivity"
++            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
++            android:exported="false"
++            android:label="@string/matte_resources"
++            android:parentActivityName=".activities.MainActivity" />
++
+         <activity
+             android:name=".activities.FavoritesActivity"
+             android:configChanges="orientation"
 diff --git a/app/src/main/kotlin/org/fossify/filemanager/App.kt b/app/src/main/kotlin/org/fossify/filemanager/App.kt
 index 499db7a17b8a5ebd840ed0b6a3d7b5bde7c10a50..95c831eca130e039ce8a5c7548d7711ee0fa6044 100644
 --- a/app/src/main/kotlin/org/fossify/filemanager/App.kt
@@ -34,7 +62,7 @@ index 499db7a17b8a5ebd840ed0b6a3d7b5bde7c10a50..95c831eca130e039ce8a5c7548d7711e
          Reprint.initialize(this)
      }
 diff --git a/app/src/main/kotlin/org/fossify/filemanager/activities/MainActivity.kt b/app/src/main/kotlin/org/fossify/filemanager/activities/MainActivity.kt
-index 4e4d3574a9b110acd6944579e2be4f538f2196b2..788b34f3715ea7ad3477f33df1e9038940344109 100644
+index 4e4d3574a9b110acd6944579e2be4f538f2196b2..c9f28fdbfe56de99f7b12e5868be79fe866a55fe 100644
 --- a/app/src/main/kotlin/org/fossify/filemanager/activities/MainActivity.kt
 +++ b/app/src/main/kotlin/org/fossify/filemanager/activities/MainActivity.kt
 @@ -1,5 +1,6 @@
@@ -53,7 +81,23 @@ index 4e4d3574a9b110acd6944579e2be4f538f2196b2..788b34f3715ea7ad3477f33df1e90389
  import org.fossify.commons.extensions.viewBinding
  import org.fossify.commons.helpers.LICENSE_AUTOFITTEXTVIEW
  import org.fossify.commons.helpers.LICENSE_GESTURE_VIEWS
-@@ -280,6 +281,7 @@ class MainActivity : SimpleActivity() {
+@@ -195,6 +196,7 @@ class MainActivity : SimpleActivity() {
+         val favorites = config.favorites
+ 
+         binding.mainMenu.requireToolbar().menu.apply {
++            findItem(R.id.resources).isVisible = callingActivity == null
+             findItem(R.id.sort).isVisible = currentFragment is ItemsFragment
+             findItem(R.id.change_view_type).isVisible = currentFragment !is StorageFragment
+ 
+@@ -239,6 +241,7 @@ class MainActivity : SimpleActivity() {
+                 }
+ 
+                 when (menuItem.itemId) {
++                    R.id.resources -> startActivity(Intent(this@MainActivity, ResourcesActivity::class.java))
+                     R.id.go_home -> goHome()
+                     R.id.go_to_favorite -> goToFavorite()
+                     R.id.sort -> showSortingDialog()
+@@ -280,6 +283,7 @@ class MainActivity : SimpleActivity() {
  
      private fun updateMenuColors() {
          binding.mainMenu.updateColors()
@@ -179,6 +223,22 @@ index 312d24ccf1b9bf714622a691c04b5818156b0999..194819ed3be09283db691945d5cd1ee8
  
      </androidx.coordinatorlayout.widget.CoordinatorLayout>
  </org.fossify.filemanager.fragments.ItemsFragment>
+diff --git a/app/src/main/res/menu/menu.xml b/app/src/main/res/menu/menu.xml
+index fbe71671523373000b6d7705d3b7f7f1101303b1..1fd207891328400dd2f80b262559df5c1bfc93e8 100644
+--- a/app/src/main/res/menu/menu.xml
++++ b/app/src/main/res/menu/menu.xml
+@@ -3,6 +3,11 @@
+     xmlns:app="http://schemas.android.com/apk/res-auto"
+     xmlns:tools="http://schemas.android.com/tools"
+     tools:ignore="AppCompatResource">
++    <item
++        android:id="@+id/resources"
++        android:icon="@drawable/ic_matte_resources"
++        android:title="@string/matte_resources"
++        app:showAsAction="always" />
+     <item
+         android:id="@+id/go_home"
+         android:icon="@drawable/ic_home_vector"
 diff --git a/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml b/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
 index c78bee3b5389a6288c92bbb3c835771012efc2b3..5b101d0132444d6a4a03a33776eef2a1a0157ec7 100644
 --- a/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml

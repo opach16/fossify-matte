@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="matte_app_bar" type="id" />
+    <item name="matte_icon" type="id" />
+    <item name="matte_sheet" type="id" />
+    <style name="GlassTitle" parent="TextAppearance.AppCompat.Widget.ActionBar.Title">
+        <item name="android:textSize">19sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@android:color/white</item>
+    </style>
+    <style name="GlassSubtitle" parent="TextAppearance.AppCompat.Widget.ActionBar.Subtitle">
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">@color/glass_muted</item>
+    </style>
+</resources>

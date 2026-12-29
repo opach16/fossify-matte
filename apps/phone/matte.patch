@@ -28,34 +28,27 @@ index 5bb5858356afdc95f156354b36969f98c97a2006..b0dd0ba87ecea3506190b2287bab91d4
          android:appCategory="productivity"
          android:icon="@mipmap/ic_launcher"
 diff --git a/app/src/main/kotlin/org/fossify/phone/activities/CallActivity.kt b/app/src/main/kotlin/org/fossify/phone/activities/CallActivity.kt
-index c56a57bb7dcad8290d6d665a9790d820c536bd82..8e258ef91ca3a5430c543282645f9204ac7e7180 100644
+index c56a57bb7dcad8290d6d665a9790d820c536bd82..2b365205f85ef9cc2d7da3b05d88a2368d430be3 100644
 --- a/app/src/main/kotlin/org/fossify/phone/activities/CallActivity.kt
 +++ b/app/src/main/kotlin/org/fossify/phone/activities/CallActivity.kt
-@@ -30,6 +30,7 @@ import com.bumptech.glide.request.RequestOptions
+@@ -30,6 +30,8 @@ import com.bumptech.glide.request.RequestOptions
  import org.fossify.commons.extensions.*
  import org.fossify.commons.helpers.*
  import org.fossify.commons.models.SimpleListItem
++import org.fossify.phone.helpers.applyMatteAvatar
 +import org.fossify.phone.helpers.applyMatteStyle
  import org.fossify.phone.R
  import org.fossify.phone.databinding.ActivityCallBinding
  import org.fossify.phone.dialogs.DynamicBottomSheetChooserDialog
-@@ -81,6 +82,7 @@ class CallActivity : SimpleActivity() {
-         )
+@@ -82,6 +84,7 @@ class CallActivity : SimpleActivity() {
  
          updateTextColors(binding.callHolder)
-+        binding.applyMatteStyle()
          initButtons()
++        binding.applyMatteStyle()
          audioManager.mode = AudioManager.MODE_IN_CALL
          addLockScreenFlags()
-@@ -589,6 +591,7 @@ class CallActivity : SimpleActivity() {
-                 callerNumber.beGone()
-             }
- 
-+            callerAvatar.beVisibleIf(!avatarUri.isNullOrEmpty())
-             callerAvatar.apply {
-                 if (avatarUri.isNullOrEmpty()) {
-                     val bgColor = getProperPrimaryColor()
-@@ -601,7 +604,7 @@ class CallActivity : SimpleActivity() {
+         CallManager.addListener(callCallback)
+@@ -601,11 +604,12 @@ class CallActivity : SimpleActivity() {
                      if (!isFinishing && !isDestroyed) {
                          Glide.with(this)
                              .load(avatarUri)
@@ -64,8 +57,21 @@ index c56a57bb7dcad8290d6d665a9790d820c536bd82..8e258ef91ca3a5430c543282645f9204
                              .into(this)
                      }
                  }
+             }
++            callerAvatar.applyMatteAvatar(!avatarUri.isNullOrEmpty())
+         }
+     }
+ 
+@@ -889,6 +893,7 @@ class CallActivity : SimpleActivity() {
+     private fun getInactiveButtonColor() = getProperTextColor().adjustAlpha(0.10f)
+ 
+     private fun toggleButtonColor(view: ImageView, enabled: Boolean) {
++        view.isActivated = enabled
+         if (enabled) {
+             val color = getActiveButtonColor()
+             view.background.applyColorFilter(color)
 diff --git a/app/src/main/kotlin/org/fossify/phone/activities/DialpadActivity.kt b/app/src/main/kotlin/org/fossify/phone/activities/DialpadActivity.kt
-index 6e35418ccf9ab322839f7f2967e253c9381ebdd7..da4ba9a89984724231ea210254dcda674aa7c1c9 100644
+index 6e35418ccf9ab322839f7f2967e253c9381ebdd7..b3d2dfb7b597c6f92bb05c08beafff5a0ebe04e0 100644
 --- a/app/src/main/kotlin/org/fossify/phone/activities/DialpadActivity.kt
 +++ b/app/src/main/kotlin/org/fossify/phone/activities/DialpadActivity.kt
 @@ -44,6 +44,7 @@ import org.fossify.commons.helpers.NavigationIcon
@@ -76,7 +82,18 @@ index 6e35418ccf9ab322839f7f2967e253c9381ebdd7..da4ba9a89984724231ea210254dcda67
  import org.fossify.phone.R
  import org.fossify.phone.adapters.ContactsAdapter
  import org.fossify.phone.databinding.ActivityDialpadBinding
-@@ -217,6 +218,7 @@ class DialpadActivity : SimpleActivity() {
+@@ -96,9 +97,7 @@ class DialpadActivity : SimpleActivity() {
+         hasRussianLocale = Locale.getDefault().language == "ru"
+ 
+         binding.apply {
+-            setupEdgeToEdge(
+-                padBottomImeAndSystem = listOf(dialpadList, dialpadHolder)
+-            )
++            setupEdgeToEdge()
+             setupMaterialScrollListener(binding.dialpadList, binding.dialpadAppbar)
+         }
+ 
+@@ -217,6 +216,7 @@ class DialpadActivity : SimpleActivity() {
              letterFastscrollerThumb.setupWithFastScroller(letterFastscroller)
              letterFastscrollerThumb.textColor = properPrimaryColor.getContrastColor()
              letterFastscrollerThumb.thumbColor = properPrimaryColor.getColorStateList()
@@ -85,133 +102,106 @@ index 6e35418ccf9ab322839f7f2967e253c9381ebdd7..da4ba9a89984724231ea210254dcda67
      }
  
 diff --git a/app/src/main/kotlin/org/fossify/phone/activities/MainActivity.kt b/app/src/main/kotlin/org/fossify/phone/activities/MainActivity.kt
-index 75f340caed132cf6ed0ea610a689a2335a738016..cf8d1eadc9a4863ccb4078af91d36999bf82a54d 100644
+index 75f340caed132cf6ed0ea610a689a2335a738016..f36c005687f587a264328830171e04fb8497c2a9 100644
 --- a/app/src/main/kotlin/org/fossify/phone/activities/MainActivity.kt
 +++ b/app/src/main/kotlin/org/fossify/phone/activities/MainActivity.kt
-@@ -26,6 +26,8 @@ import org.fossify.commons.helpers.*
+@@ -16,7 +16,6 @@ import android.widget.TextView
+ import android.widget.Toast
+ import androidx.viewpager.widget.ViewPager
+ import com.google.android.material.snackbar.Snackbar
+-import me.grantland.widget.AutofitHelper
+ import org.fossify.commons.dialogs.ChangeViewTypeDialog
+ import org.fossify.commons.dialogs.ConfirmationDialog
+ import org.fossify.commons.dialogs.PermissionRequiredDialog
+@@ -26,6 +25,9 @@ import org.fossify.commons.helpers.*
  import org.fossify.commons.models.FAQItem
  import org.fossify.commons.models.RadioItem
  import org.fossify.commons.models.contacts.Contact
-+import org.fossify.phone.helpers.applyMatteStyle
-+import org.fossify.phone.helpers.updateBottomTabItemColors
++import org.fossify.phone.helpers.applyGlassSearchColors
++import org.fossify.phone.helpers.setupMatteGlass
++import org.fossify.phone.helpers.updateGlassTab as updateBottomTabItemColors
  import org.fossify.phone.BuildConfig
  import org.fossify.phone.R
  import org.fossify.phone.adapters.ViewPagerAdapter
-@@ -265,6 +267,7 @@ class MainActivity : SimpleActivity() {
+@@ -65,7 +67,8 @@ class MainActivity : SimpleActivity() {
+         appLaunched(BuildConfig.APPLICATION_ID)
+         setupOptionsMenu()
+         refreshMenuItems()
+-        setupEdgeToEdge(padBottomImeAndSystem = listOf(binding.mainTabsHolder))
++        setupEdgeToEdge()
++        binding.setupMatteGlass(this)
+ 
+         EventBus.getDefault().register(this)
+         launchedDialer = savedInstanceState?.getBoolean(OPEN_DIAL_PAD_AT_LAUNCH) ?: false
+@@ -265,6 +268,7 @@ class MainActivity : SimpleActivity() {
  
      private fun updateMenuColors() {
          binding.mainMenu.updateColors()
-+        binding.mainMenu.applyMatteStyle()
++        binding.mainMenu.applyGlassSearchColors()
      }
  
      private fun checkContactPermissions() {
+@@ -421,7 +425,6 @@ class MainActivity : SimpleActivity() {
+                 binding.mainTabsHolder.newTab().setCustomView(R.layout.bottom_tablayout_item).apply {
+                     customView?.findViewById<ImageView>(R.id.tab_item_icon)?.setImageDrawable(getTabIcon(index))
+                     customView?.findViewById<TextView>(R.id.tab_item_label)?.text = getTabLabel(index)
+-                    AutofitHelper.create(customView?.findViewById(R.id.tab_item_label))
+                     binding.mainTabsHolder.addTab(this)
+                 }
+             }
 diff --git a/app/src/main/kotlin/org/fossify/phone/adapters/ContactsAdapter.kt b/app/src/main/kotlin/org/fossify/phone/adapters/ContactsAdapter.kt
-index fb6827ce4966b76266b757bdad85fb67311522bf..fc33fc416d7fa8d5b124ab67c9468df7b6bdf5f1 100644
+index fb6827ce4966b76266b757bdad85fb67311522bf..3882b9cd85a8bc047eb473b612befb4abeffed67 100644
 --- a/app/src/main/kotlin/org/fossify/phone/adapters/ContactsAdapter.kt
 +++ b/app/src/main/kotlin/org/fossify/phone/adapters/ContactsAdapter.kt
-@@ -28,6 +28,9 @@ import org.fossify.commons.interfaces.ItemTouchHelperContract
+@@ -28,6 +28,7 @@ import org.fossify.commons.interfaces.ItemTouchHelperContract
  import org.fossify.commons.interfaces.StartReorderDragListener
  import org.fossify.commons.models.contacts.Contact
  import org.fossify.commons.views.MyRecyclerView
 +import org.fossify.phone.helpers.applyMatteContactStyle
-+import org.fossify.phone.helpers.refreshFrames
-+import org.fossify.phone.helpers.refreshFramesOnRemoval
  import org.fossify.phone.R
  import org.fossify.phone.activities.SimpleActivity
  import org.fossify.phone.extensions.areMultipleSIMsAvailable
-@@ -62,6 +65,7 @@ class ContactsAdapter(
- 
-     init {
-         setupDragListener(true)
-+        refreshFramesOnRemoval(recyclerView)
- 
-         if (recyclerView.layoutManager is GridLayoutManager) {
-             setupZoomListener(this)
-@@ -435,6 +439,21 @@ class ContactsAdapter(
+@@ -435,6 +436,10 @@ class ContactsAdapter(
              if (!activity.isDestroyed) {
                  SimpleContactsHelper(root.context).loadContactImage(contact.photoUri, itemContactImage, contact.getNameToDisplay())
              }
 +
 +            if (viewType != VIEW_TYPE_GRID) {
-+                val labelId = when {
-+                    textToHighlight.isNotEmpty() -> R.string.matte_results
-+                    enableDrag -> R.string.favorites_tab
-+                    else -> R.string.contacts_tab
-+                }
-+                itemContactFrame.applyMatteContactStyle(
-+                    image = itemContactImage,
-+                    name = itemContactName,
-+                    label = activity.getString(labelId),
-+                    position = holder.layoutPosition,
-+                    count = contacts.size
-+                )
++                itemContactFrame.applyMatteContactStyle(isStarred = contact.starred == 1)
 +            }
          }
      }
  
-@@ -458,6 +477,7 @@ class ContactsAdapter(
- 
-     override fun onRowClear(myViewHolder: ViewHolder?) {
-         onDragEndListener?.invoke()
-+        refreshFrames(recyclerView)
-     }
- 
-     override fun zoomIn() {
 diff --git a/app/src/main/kotlin/org/fossify/phone/adapters/RecentCallsAdapter.kt b/app/src/main/kotlin/org/fossify/phone/adapters/RecentCallsAdapter.kt
-index 67c57460d66b5af519e7440013510161e7f1c91f..57a58a48b8d267f8a219194c9892ad32ba14ec13 100644
+index 67c57460d66b5af519e7440013510161e7f1c91f..f8907905c5d3f9d95be0a72aa91abac3cec6359c 100644
 --- a/app/src/main/kotlin/org/fossify/phone/adapters/RecentCallsAdapter.kt
 +++ b/app/src/main/kotlin/org/fossify/phone/adapters/RecentCallsAdapter.kt
-@@ -48,6 +48,11 @@ import org.fossify.commons.helpers.ensureBackgroundThread
+@@ -48,6 +48,8 @@ import org.fossify.commons.helpers.ensureBackgroundThread
  import org.fossify.commons.helpers.isNougatPlus
  import org.fossify.commons.models.contacts.Contact
  import org.fossify.commons.views.MyRecyclerView
-+import org.fossify.phone.helpers.FramePart
 +import org.fossify.phone.helpers.applyMatteDateStyle
 +import org.fossify.phone.helpers.applyMatteStyle
-+import org.fossify.phone.helpers.notifyFramesChanged
-+import org.fossify.phone.helpers.toCallFrameParts
  import org.fossify.phone.R
  import org.fossify.phone.activities.MainActivity
  import org.fossify.phone.activities.SimpleActivity
-@@ -89,6 +94,7 @@ class RecentCallsAdapter(
-     private var durationPadding = resources.getDimension(R.dimen.normal_margin).toInt()
-     private var phoneNumberUtilInstance: PhoneNumberUtil = PhoneNumberUtil.getInstance()
-     private var phoneNumberOfflineGeocoderInstance: PhoneNumberOfflineGeocoder = PhoneNumberOfflineGeocoder.getInstance()
-+    private var frameParts = emptyMap<Int, FramePart>()
-     private val cachedSimColors = HashMap<Pair<Int,Int>, Int>()
- 
-     init {
-@@ -140,6 +146,13 @@ class RecentCallsAdapter(
-         }
-     }
- 
-+    override fun onCurrentListChanged(previousList: List<CallLogItem>, currentList: List<CallLogItem>) {
-+        super.onCurrentListChanged(previousList, currentList)
-+        val oldParts = frameParts
-+        frameParts = currentList.toCallFrameParts()
-+        notifyFramesChanged(currentList, oldParts, frameParts)
-+    }
-+
-     override fun getItemId(position: Int) = currentList[position].getItemId().toLong()
- 
-     override fun getSelectableItemCount() = currentList.filterIsInstance<RecentCall>().size
-@@ -615,6 +628,11 @@ class RecentCallsAdapter(
+@@ -615,6 +617,11 @@ class RecentCallsAdapter(
                  overflowMenuIcon.setOnClickListener {
                      showPopupMenu(overflowMenuAnchor, call)
                  }
 +
 +                // the dialog with grouped calls has no dates
 +                if (refreshItemsListener != null) {
-+                    applyMatteStyle(call, frameParts[call.getItemId()] ?: FramePart(isFirst = false, isLast = false))
++                    applyMatteStyle(call)
 +                }
              }
          }
      }
-@@ -641,6 +659,7 @@ class RecentCallsAdapter(
+@@ -641,6 +648,7 @@ class RecentCallsAdapter(
                          showCurrentYear = false
                      )
                  }
-+                applyMatteDateStyle(date.dayCode)
++                applyMatteDateStyle()
              }
          }
      }
@@ -233,132 +223,126 @@ index f2dc9aca3fa378db7116ed583803910e393c8385..f6b20a5ee0ced7496f480f0407f42b43
  import org.fossify.phone.BuildConfig
  import org.fossify.phone.activities.DialerActivity
  import org.fossify.phone.activities.SimpleActivity
+diff --git a/app/src/main/kotlin/org/fossify/phone/fragments/ContactsFragment.kt b/app/src/main/kotlin/org/fossify/phone/fragments/ContactsFragment.kt
+index 9a26a05f36149c5e2360b5bd6509b8932589834c..4e5aecaf0953637de0b243a92fc4cca9656f25b3 100644
+--- a/app/src/main/kotlin/org/fossify/phone/fragments/ContactsFragment.kt
++++ b/app/src/main/kotlin/org/fossify/phone/fragments/ContactsFragment.kt
+@@ -20,6 +20,7 @@ import org.fossify.commons.helpers.PERMISSION_READ_CONTACTS
+ import org.fossify.commons.helpers.SMT_PRIVATE
+ import org.fossify.commons.helpers.getProperText
+ import org.fossify.commons.models.contacts.Contact
++import org.fossify.phone.helpers.matchesKeypad
+ import org.fossify.phone.R
+ import org.fossify.phone.activities.MainActivity
+ import org.fossify.phone.activities.SimpleActivity
+@@ -163,6 +164,7 @@ class ContactsFragment(context: Context, attributeSet: AttributeSet) : MyViewPag
+             getProperText(contact.getNameToDisplay(), shouldNormalize).contains(fixedText, true) ||
+                 getProperText(contact.nickname, shouldNormalize).contains(fixedText, true) ||
+                 (fixedText.toLongOrNull() != null && contact.doesContainPhoneNumber(fixedText, true)) ||
++                contact.matchesKeypad(fixedText) ||
+                 contact.emails.any { it.value.contains(fixedText, true) } ||
+                 contact.addresses.any { getProperText(it.value, shouldNormalize).contains(fixedText, true) } ||
+                 contact.IMs.any { it.value.contains(fixedText, true) } ||
+diff --git a/app/src/main/kotlin/org/fossify/phone/fragments/FavoritesFragment.kt b/app/src/main/kotlin/org/fossify/phone/fragments/FavoritesFragment.kt
+index 0e08d3c0ec99ac73fbf19faf5a732dd3317a9375..7b0086952137540d5a846343a6c3585dc783e6d5 100644
+--- a/app/src/main/kotlin/org/fossify/phone/fragments/FavoritesFragment.kt
++++ b/app/src/main/kotlin/org/fossify/phone/fragments/FavoritesFragment.kt
+@@ -22,6 +22,7 @@ import org.fossify.commons.helpers.VIEW_TYPE_GRID
+ import org.fossify.commons.models.contacts.Contact
+ import org.fossify.commons.views.MyGridLayoutManager
+ import org.fossify.commons.views.MyLinearLayoutManager
++import org.fossify.phone.helpers.matchesKeypad
+ import org.fossify.phone.R
+ import org.fossify.phone.activities.SimpleActivity
+ import org.fossify.phone.adapters.ContactsAdapter
+@@ -200,7 +201,7 @@ class FavoritesFragment(context: Context, attributeSet: AttributeSet) : MyViewPa
+     override fun onSearchQueryChanged(text: String) {
+         val fixedText = text.trim().replace("\\s+".toRegex(), " ")
+         val contacts = allContacts.filter {
+-            it.name.contains(fixedText, true) || (text.toLongOrNull() != null && it.doesContainPhoneNumber(fixedText))
++            it.name.contains(fixedText, true) || (text.toLongOrNull() != null && it.doesContainPhoneNumber(fixedText)) || it.matchesKeypad(fixedText)
+         }.sortedByDescending {
+             it.name.startsWith(fixedText, true)
+         }.toMutableList() as ArrayList<Contact>
+diff --git a/app/src/main/kotlin/org/fossify/phone/fragments/RecentsFragment.kt b/app/src/main/kotlin/org/fossify/phone/fragments/RecentsFragment.kt
+index 5f794565c6d658aad47f008a5be98aa3efc5a827..e3b572776ea894d3b8fe0b591d6271e29bc5a846 100644
+--- a/app/src/main/kotlin/org/fossify/phone/fragments/RecentsFragment.kt
++++ b/app/src/main/kotlin/org/fossify/phone/fragments/RecentsFragment.kt
+@@ -16,6 +16,7 @@ import org.fossify.commons.helpers.PERMISSION_READ_CALL_LOG
+ import org.fossify.commons.helpers.SMT_PRIVATE
+ import org.fossify.commons.helpers.ensureBackgroundThread
+ import org.fossify.commons.models.contacts.Contact
++import org.fossify.phone.helpers.matchesKeypad
+ import org.fossify.phone.R
+ import org.fossify.phone.activities.MainActivity
+ import org.fossify.phone.activities.SimpleActivity
+@@ -104,7 +105,7 @@ class RecentsFragment(
+             val recentCalls = allRecentCalls
+                 .filterIsInstance<RecentCall>()
+                 .filter {
+-                    it.name.contains(fixedText, true) || it.doesContainPhoneNumber(fixedText)
++                    it.name.contains(fixedText, true) || it.doesContainPhoneNumber(fixedText) || it.matchesKeypad(fixedText)
+                 }
+                 .sortedWith(
+                     compareByDescending<RecentCall> { it.dayCode }
 diff --git a/app/src/main/res/drawable/circle_button_background_ripple.xml b/app/src/main/res/drawable/circle_button_background_ripple.xml
-index 92073d658ce2496c2ed6abf81d16bc6ac0301f87..6b5347c2f36e2a719dfa22b3e5b4a855df30a8cf 100644
+index 92073d658ce2496c2ed6abf81d16bc6ac0301f87..64a873806f0b95d546c698891d25fb276599f43f 100644
 --- a/app/src/main/res/drawable/circle_button_background_ripple.xml
 +++ b/app/src/main/res/drawable/circle_button_background_ripple.xml
-@@ -4,9 +4,8 @@
+@@ -4,9 +4,9 @@
      <item android:id="@+id/button_background_holder">
          <layer-list>
              <item android:id="@+id/button_background_shape">
 -                <shape android:shape="oval">
 +                <shape android:shape="rectangle">
++                    <corners android:radius="9dp" />
                      <solid android:color="?attr/colorPrimary" />
 -                    <corners android:radius="@dimen/material_button_corner_radius" />
                  </shape>
              </item>
          </layer-list>
 diff --git a/app/src/main/res/drawable/ic_call_accept.xml b/app/src/main/res/drawable/ic_call_accept.xml
-index 80cf89851e761297715d9df0b4c92756a775cbb9..b73ff90a372ee65c9574e8f36ab77ea467084485 100644
+index 80cf89851e761297715d9df0b4c92756a775cbb9..5742a99dbdf3aa6ea5736deb05d15c566dde0018 100644
 --- a/app/src/main/res/drawable/ic_call_accept.xml
 +++ b/app/src/main/res/drawable/ic_call_accept.xml
-@@ -4,7 +4,7 @@
+@@ -4,7 +4,8 @@
      <item android:id="@+id/accept_call_background_holder">
          <layer-list>
              <item android:id="@+id/accept_call_background">
 -                <shape android:shape="oval">
 +                <shape android:shape="rectangle">
++                    <corners android:radius="9dp" />
                      <solid android:color="@color/md_green_700" />
                  </shape>
              </item>
 diff --git a/app/src/main/res/drawable/ic_call_end.xml b/app/src/main/res/drawable/ic_call_end.xml
-index e755ba89501a5b6cbce1be9108bf6146db61bf54..c2f486243836b57890d97977a31fc40f647478f3 100644
+index e755ba89501a5b6cbce1be9108bf6146db61bf54..1b02bb5f35a3876fd940a9ef8b5265a90de2dbb3 100644
 --- a/app/src/main/res/drawable/ic_call_end.xml
 +++ b/app/src/main/res/drawable/ic_call_end.xml
-@@ -1,7 +1,7 @@
+@@ -1,7 +1,8 @@
  <?xml version="1.0" encoding="utf-8"?>
  <ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="@color/ripple_foreground">
      <item android:id="@+id/shortcut_dialpad_background">
 -        <shape android:shape="oval">
 +        <shape android:shape="rectangle">
++            <corners android:radius="9dp" />
              <solid android:color="@color/md_red_700"/>
          </shape>
      </item>
 diff --git a/app/src/main/res/drawable/pulsing_background.xml b/app/src/main/res/drawable/pulsing_background.xml
-index ccabadb0dba0ad576c50bd3087db9350a824338a..644c1aa6bb650300f603b59d1e82396fcd4f7d6d 100644
+index ccabadb0dba0ad576c50bd3087db9350a824338a..7b78d62aa6e7e45dc126ff767eac5f41920086e0 100644
 --- a/app/src/main/res/drawable/pulsing_background.xml
 +++ b/app/src/main/res/drawable/pulsing_background.xml
-@@ -1,7 +1,7 @@
+@@ -1,7 +1,8 @@
  <?xml version="1.0" encoding="utf-8"?>
  <shape
      xmlns:android="http://schemas.android.com/apk/res/android"
 -    android:shape="oval">
 +    android:shape="rectangle">
++    <corners android:radius="9dp" />
  
      <solid
          android:color="@android:color/white"/>
-diff --git a/app/src/main/res/layout/activity_call.xml b/app/src/main/res/layout/activity_call.xml
-index 7d40f83d09073fef4fe7628dc25bd8286542e494..1b307a023da63f483091fc139d0364037a8df4f8 100644
---- a/app/src/main/res/layout/activity_call.xml
-+++ b/app/src/main/res/layout/activity_call.xml
-@@ -56,6 +56,16 @@
- 
-     </androidx.constraintlayout.widget.ConstraintLayout>
- 
-+    <View
-+        android:id="@+id/call_frame"
-+        android:layout_width="0dp"
-+        android:layout_height="0dp"
-+        android:layout_marginHorizontal="10dp"
-+        app:layout_constraintBottom_toBottomOf="@+id/hold_status_label"
-+        app:layout_constraintEnd_toEndOf="parent"
-+        app:layout_constraintStart_toStartOf="parent"
-+        app:layout_constraintTop_toTopOf="@+id/caller_name_label" />
-+
-     <ImageView
-         android:id="@+id/caller_avatar"
-         android:layout_width="0dp"
-diff --git a/app/src/main/res/layout/activity_dialpad.xml b/app/src/main/res/layout/activity_dialpad.xml
-index da22d3d27632cf68064c45507583b07a8758b15c..a806bd8a4f3e43094f621bc5b852fa4210a268e0 100644
---- a/app/src/main/res/layout/activity_dialpad.xml
-+++ b/app/src/main/res/layout/activity_dialpad.xml
-@@ -79,9 +79,19 @@
-             android:id="@+id/dialpad_divider"
-             android:layout_width="match_parent"
-             android:layout_height="1dp"
--            android:background="@drawable/divider"
-+            android:background="@android:color/transparent"
-             app:layout_constraintBottom_toTopOf="@+id/dialpad_input" />
- 
-+        <View
-+            android:id="@+id/dialpad_input_frame"
-+            android:layout_width="0dp"
-+            android:layout_height="0dp"
-+            android:layout_marginHorizontal="10dp"
-+            app:layout_constraintBottom_toBottomOf="@+id/dialpad_input"
-+            app:layout_constraintEnd_toEndOf="parent"
-+            app:layout_constraintStart_toStartOf="parent"
-+            app:layout_constraintTop_toTopOf="@+id/dialpad_input" />
-+
-         <org.fossify.commons.views.MyEditText
-             android:id="@+id/dialpad_input"
-             android:layout_width="0dp"
-@@ -120,8 +130,9 @@
- 
-         <ImageView
-             android:id="@+id/dialpad_call_button"
--            android:layout_width="@dimen/dialpad_button_size"
--            android:layout_height="@dimen/dialpad_button_size"
-+            android:layout_width="0dp"
-+            android:layout_height="56dp"
-+            android:layout_marginHorizontal="12dp"
-             android:layout_marginBottom="@dimen/activity_margin"
-             android:background="@drawable/circle_button_background_ripple"
-             android:contentDescription="@string/call_number"
-diff --git a/app/src/main/res/layout/activity_main.xml b/app/src/main/res/layout/activity_main.xml
-index b06478e5eb673ee38c4628b19876769d989a3d4a..b36cd33b0a46f6244dc00750b880f6fb005f51ea 100644
---- a/app/src/main/res/layout/activity_main.xml
-+++ b/app/src/main/res/layout/activity_main.xml
-@@ -39,7 +39,8 @@
-             app:backgroundTint="@color/color_primary"
-             app:layout_constraintBottom_toTopOf="@+id/main_tabs_holder"
-             app:layout_constraintEnd_toEndOf="parent"
--            app:rippleColor="@color/pressed_item_foreground" />
-+            app:rippleColor="@color/pressed_item_foreground"
-+            app:shapeAppearanceOverlay="@style/MatteFabShape" />
- 
-         <com.google.android.material.tabs.TabLayout
-             android:id="@+id/main_tabs_holder"
 diff --git a/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml b/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
 index 644bfcc2cdadba884226554b5ea7df3c44d18208..5b101d0132444d6a4a03a33776eef2a1a0157ec7 100644
 --- a/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
@@ -373,7 +357,7 @@ index 644bfcc2cdadba884226554b5ea7df3c44d18208..5b101d0132444d6a4a03a33776eef2a1
      <monochrome android:drawable="@drawable/ic_launcher_monochrome" />
  </adaptive-icon>
 diff --git a/app/src/main/res/values/colors.xml b/app/src/main/res/values/colors.xml
-index ce9da31bf66073d8647c3793d6f119b6cdea0c0e..fb032918f2ca0e1009466828cb845d6a83df51b5 100644
+index ce9da31bf66073d8647c3793d6f119b6cdea0c0e..c60d2176f1cf7fb2e72a525aac4b66000691c7c9 100644
 --- a/app/src/main/res/values/colors.xml
 +++ b/app/src/main/res/values/colors.xml
 @@ -1,7 +1,7 @@
@@ -383,7 +367,7 @@ index ce9da31bf66073d8647c3793d6f119b6cdea0c0e..fb032918f2ca0e1009466828cb845d6a
 -    <color name="color_missed_call">@color/md_red_500_dark</color>
 -    <color name="color_outgoing_call">@color/md_green_600</color>
 -    <color name="color_incoming_call">@color/md_blue_600</color>
-+    <color name="color_missed_call">@color/matte_accent</color>
++    <color name="color_missed_call">@color/glass_red</color>
 +    <color name="color_outgoing_call">@color/matte_muted</color>
 +    <color name="color_incoming_call">@color/matte_muted</color>
  </resources>

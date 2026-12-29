@@ -3,5 +3,17 @@
     <string name="matte_search_hint">plik lub folder</string>
     <string name="matte_results">Wyniki</string>
     <string name="matte_files">Pliki</string>
+    <string name="matte_resources">Zasoby</string>
+    <string name="matte_resource_add">Dodaj</string>
+    <string name="matte_resource_app">Wskaż folder tej aplikacji</string>
+    <string name="matte_resource_other">Inne miejsce…</string>
+    <string name="matte_resource_other_details">Dowolny folder z okna systemowego</string>
+    <string name="matte_resource_hint">Otwórz menu boczne i wybierz %s</string>
+    <string name="matte_resource_local">Te pliki są już w zakładce Pliki</string>
+    <string name="matte_resource_unavailable">Niedostępne</string>
+    <string name="matte_resource_upload">Skopiuj tu plik</string>
+    <string name="matte_resource_refresh">Odśwież</string>
+    <string name="matte_resource_remove">Usuń z listy</string>
+    <string name="matte_resource_copy">Kopiuj na telefon</string>
     <string name="matte_archive">Archiwum</string>
 </resources>

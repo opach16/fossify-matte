@@ -1,6 +1,6 @@
 # Fossify matte
 
-Nieoficjalne wersje aplikacji [Fossify](https://github.com/FossifyOrg) w stylu matte-black: ramki z etykietami, ostre narożniki, pomarańczowy akcent. Projekt nie jest związany z zespołem Fossify.
+Nieoficjalne wersje aplikacji [Fossify](https://github.com/FossifyOrg) w stylu matte-black. Telefon, Wiadomości, Kontakty, Kalkulator i Zegar mają wygląd launchera: rozmyta ciemna tapeta, zakładki pod tytułem, a szukanie i klawisze na dole, na szkle, które rozmywa listę pod sobą. Kalendarz i Menedżer plików mają jeszcze poprzedni wygląd, ramki z etykietami. Projekt nie jest związany z zespołem Fossify.
 
 | Aplikacja | Katalog | Identyfikator |
 |---|---|---|
@@ -43,6 +43,10 @@ Jeśli któryś krok się nie uda, wydania nie ma, a GitHub wysyła maila. Na te
 
 4. Dopiero potem wyślij kod na gałąź `main`. Pierwsze budowanie ruszy samo.
 
+## Zasoby innych aplikacji w Menedżerze plików
+
+Ikona chmury otwiera „Zasoby”: pliki Nextclouda, Termuksa i innych aplikacji, które udostępniają je systemowi (Storage Access Framework). Android wymaga, żeby każdy folder raz wskazać w oknie systemowym; potem zostaje na liście. Kod: `ResourcesActivity`, `ResourcesAdapter`, `DocumentTrees`.
+
 ## Obtainium na telefonie
 
 Dodaj to samo repozytorium osobno dla każdej aplikacji. Zmienia się tylko pierwszy wiersz:
@@ -68,7 +72,7 @@ Potem zwiększ `REV` w `app.conf`, inaczej automat uzna tę wersję za już wyda
 
 Gdy łatki przestaną pasować, `prepare.sh` wskaże pliki z konfliktem w `work/`. Trzeba je poprawić, zbudować i zapisać przez `save.sh`.
 
-Pliki w `common/` są wspólne dla wszystkich aplikacji: `kotlin/` to ramki, zakładki, wyszukiwarka i wiersze list, a `files/` to kolory i czcionka. Po ich zmianie zbuduj wszystkie aplikacje i zwiększ `REV` w każdej, w której wygląd się zmienił.
+Pliki w `common/` są wspólne dla wszystkich aplikacji: `MatteGlass.kt` to nowy wygląd (tapeta, szkło, klawisze, zakładki, wiersze), `MatteCommon.kt` i `FrameDrawable.kt` to ramki, a `files/` to kolory, tapeta i czcionka. Po ich zmianie zbuduj wszystkie aplikacje i zwiększ `REV` w każdej, w której wygląd się zmienił.
 
 ## Wersje
 

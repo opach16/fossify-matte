@@ -3,6 +3,18 @@
     <string name="matte_search_hint">file or folder</string>
     <string name="matte_results">Results</string>
     <string name="matte_files">Files</string>
+    <string name="matte_resources">Resources</string>
+    <string name="matte_resource_add">Add</string>
+    <string name="matte_resource_app">Pick a folder of this app</string>
+    <string name="matte_resource_other">Other place…</string>
+    <string name="matte_resource_other_details">Any folder from the system picker</string>
+    <string name="matte_resource_hint">Open the side menu and pick %s</string>
+    <string name="matte_resource_local">These files are already in the Files tab</string>
+    <string name="matte_resource_unavailable">Unavailable</string>
+    <string name="matte_resource_upload">Copy a file here</string>
+    <string name="matte_resource_refresh">Refresh</string>
+    <string name="matte_resource_remove">Remove from the list</string>
+    <string name="matte_resource_copy">Copy to the phone</string>
     <string name="matte_archive">Archive</string>
     <!-- the sliders and cursors follow the theme, that is green by default -->
     <color name="color_primary">@color/matte_accent</color>

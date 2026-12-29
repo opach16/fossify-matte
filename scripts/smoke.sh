@@ -57,6 +57,10 @@ case $APP in
         a shell content query --uri content://sms/inbox --projection body | grep -q Proba || die "SMS nie dotarł"
         shot sms; alive "przychodzący SMS" ;;
     phone)
+        # klawisze na głównym ekranie wpisują numer do wyszukiwarki
+        ui; for k in 6 0 5; do tap "dialpad_${k}_holder"; done
+        ui; grep -q 'text="605"[^>]*:id/top_toolbar_search"' "$T/u.xml" || die "klawisze nie wpisują numeru"
+        shot keys; alive "klawisze"
         a shell input keyevent KEYCODE_SLEEP; sleep 2      # przy wygaszonym ekranie dzwoni na pełny ekran
         a emu gsm call 600100200 >/dev/null; sleep 8
         a shell dumpsys activity activities | grep -E 'ResumedActivity' | grep -q "$PKG/.*CallActivity" || die "ekran połączenia się nie otworzył"
@@ -127,6 +131,8 @@ case $APP in
         a shell rm -r /sdcard/AProba
         a shell input keyevent KEYCODE_BACK; sleep 1; ui; tapt Storage; sleep 3
         shot storage; alive "analiza pamięci"
-        ui; grep -q ':id/free_space_value"' "$T/u.xml" || die "analiza pamięci się nie otworzyła" ;;
+        ui; grep -q ':id/free_space_value"' "$T/u.xml" || die "analiza pamięci się nie otworzyła"
+        tap resources; sleep 2; shot resources; alive "zasoby"
+        ui; grep -q 'text="Other place…"' "$T/u.xml" || die "lista zasobów się nie otworzyła" ;;
 esac
 echo "$NAME: próba na emulatorze udana"

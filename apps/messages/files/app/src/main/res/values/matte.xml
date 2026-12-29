@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Matte black look. These entries override the resources of the same name in Fossify commons. -->
 <resources>
-    <string name="matte_new">New</string>
-    <string name="matte_earlier">Earlier</string>
-    <string name="matte_conversations">Conversations</string>
-    <string name="matte_message">Message</string>
-    <string name="matte_search_hint">name or text</string>
-    <string name="matte_me">me</string>
+    <string name="matte_all">All</string>
+    <string name="matte_unread">Unread</string>
+    <string name="matte_archive">Archive</string>
+    <string name="matte_search_hint">search in messages</string>
+    <string name="matte_me">You</string>
+    <plurals name="matte_unread_count">
+        <item quantity="one">%d unread</item>
+        <item quantity="other">%d unread</item>
+    </plurals>
     <string name="matte_new_message">New message</string>
 </resources>

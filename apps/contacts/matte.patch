@@ -36,50 +36,116 @@ index a13d169a1281f493ebcc84b1535c03db1e05a5cd..da5cb16a3a7594debb802c76760e9dae
              android:exported="true" />
  
          <activity-alias
+diff --git a/app/src/main/kotlin/org/fossify/contacts/activities/GroupContactsActivity.kt b/app/src/main/kotlin/org/fossify/contacts/activities/GroupContactsActivity.kt
+index 591ceedb927e6767326fee51b4053490977a7512..9ef254c5aeb48aa343e2e23ab0f01360aea06f70 100644
+--- a/app/src/main/kotlin/org/fossify/contacts/activities/GroupContactsActivity.kt
++++ b/app/src/main/kotlin/org/fossify/contacts/activities/GroupContactsActivity.kt
+@@ -18,6 +18,7 @@ import org.fossify.contacts.databinding.ActivityGroupContactsBinding
+ import org.fossify.contacts.dialogs.SelectContactsDialog
+ import org.fossify.contacts.extensions.handleGenericContactClick
+ import org.fossify.contacts.extensions.viewContact
++import org.fossify.contacts.helpers.setupMatteGlass
+ import org.fossify.contacts.helpers.GROUP
+ import org.fossify.contacts.helpers.LOCATION_GROUP_CONTACTS
+ import org.fossify.contacts.interfaces.RefreshContactsListener
+@@ -40,9 +41,8 @@ class GroupContactsActivity : SimpleActivity(), RemoveFromGroupListener, Refresh
+         updateTextColors(binding.groupContactsCoordinator)
+         setupOptionsMenu()
+ 
+-        setupEdgeToEdge(
+-            padBottomImeAndSystem = listOf(binding.groupContactsList)
+-        )
++        setupEdgeToEdge()
++        binding.setupMatteGlass()
+         setupMaterialScrollListener(binding.groupContactsList, binding.groupContactsAppbar)
+ 
+         group = intent.extras?.getSerializable(GROUP) as Group
 diff --git a/app/src/main/kotlin/org/fossify/contacts/activities/InsertOrEditContactActivity.kt b/app/src/main/kotlin/org/fossify/contacts/activities/InsertOrEditContactActivity.kt
-index e634a3e88744d31bc71752a141de314337fa8ef2..d34b3ad36b85e56671ee0b885d73396dfc002934 100644
+index e634a3e88744d31bc71752a141de314337fa8ef2..79365fbbf5aa16c06b77a72273bd108c772e6b7b 100644
 --- a/app/src/main/kotlin/org/fossify/contacts/activities/InsertOrEditContactActivity.kt
 +++ b/app/src/main/kotlin/org/fossify/contacts/activities/InsertOrEditContactActivity.kt
-@@ -13,6 +13,8 @@ import org.fossify.commons.databinding.BottomTablayoutItemBinding
+@@ -13,6 +13,9 @@ import org.fossify.commons.databinding.BottomTablayoutItemBinding
  import org.fossify.commons.extensions.*
  import org.fossify.commons.helpers.*
  import org.fossify.commons.models.contacts.Contact
-+import org.fossify.contacts.helpers.applyMatteSearchStyle
-+import org.fossify.contacts.helpers.updateBottomTabItemColors
++import org.fossify.contacts.helpers.applyGlassSearchColors
++import org.fossify.contacts.helpers.setupMatteGlass
++import org.fossify.contacts.helpers.updateGlassTab as updateBottomTabItemColors
  import org.fossify.contacts.R
  import org.fossify.contacts.adapters.ViewPagerAdapter
  import org.fossify.contacts.databinding.ActivityInsertEditContactBinding
+@@ -48,9 +51,8 @@ class InsertOrEditContactActivity : SimpleActivity(), RefreshContactsListener {
+         setContentView(binding.root)
+         setupOptionsMenu()
+         isSelectContactIntent = intent.action == Intent.ACTION_PICK
+-        setupEdgeToEdge(
+-            padBottomImeAndSystem = listOf(binding.insertEditTabsHolder),
+-        )
++        setupEdgeToEdge()
++        binding.setupMatteGlass()
+ 
+         if (isSelectContactIntent) {
+             specialMimeType = when (intent.data) {
 @@ -116,6 +118,7 @@ class InsertOrEditContactActivity : SimpleActivity(), RefreshContactsListener {
  
      private fun updateMenuColors() {
          binding.insertEditMenu.updateColors()
-+        binding.insertEditMenu.applyMatteSearchStyle()
++        binding.insertEditMenu.applyGlassSearchColors()
      }
  
      override fun onActivityResult(requestCode: Int, resultCode: Int, resultData: Intent?) {
 diff --git a/app/src/main/kotlin/org/fossify/contacts/activities/MainActivity.kt b/app/src/main/kotlin/org/fossify/contacts/activities/MainActivity.kt
-index d26b748f52c777b9c4314afeb4c07e7e91fc0d5d..3ddde8c6a1898f7d663bc49850409be5605b8d68 100644
+index d26b748f52c777b9c4314afeb4c07e7e91fc0d5d..0f87a6f786cbe9a6d6976bce7b4a5cd1a400591d 100644
 --- a/app/src/main/kotlin/org/fossify/contacts/activities/MainActivity.kt
 +++ b/app/src/main/kotlin/org/fossify/contacts/activities/MainActivity.kt
-@@ -20,6 +20,8 @@ import org.fossify.commons.models.FAQItem
+@@ -9,7 +9,6 @@ import android.graphics.drawable.Icon
+ import android.graphics.drawable.LayerDrawable
+ import android.os.Bundle
+ import androidx.viewpager.widget.ViewPager
+-import me.grantland.widget.AutofitHelper
+ import org.fossify.commons.databases.ContactsDatabase
+ import org.fossify.commons.databinding.BottomTablayoutItemBinding
+ import org.fossify.commons.dialogs.ChangeViewTypeDialog
+@@ -20,6 +19,9 @@ import org.fossify.commons.models.FAQItem
  import org.fossify.commons.models.RadioItem
  import org.fossify.commons.models.Release
  import org.fossify.commons.models.contacts.Contact
-+import org.fossify.contacts.helpers.applyMatteSearchStyle
-+import org.fossify.contacts.helpers.updateBottomTabItemColors
++import org.fossify.contacts.helpers.applyGlassSearchColors
++import org.fossify.contacts.helpers.setupMatteGlass
++import org.fossify.contacts.helpers.updateGlassTab as updateBottomTabItemColors
  import org.fossify.contacts.BuildConfig
  import org.fossify.contacts.R
  import org.fossify.contacts.adapters.ViewPagerAdapter
-@@ -235,6 +237,7 @@ class MainActivity : SimpleActivity(), RefreshContactsListener {
+@@ -57,9 +59,8 @@ class MainActivity : SimpleActivity(), RefreshContactsListener {
+         appLaunched(BuildConfig.APPLICATION_ID)
+         setupOptionsMenu()
+         refreshMenuItems()
+-        setupEdgeToEdge(
+-            padBottomImeAndSystem = listOf(binding.mainTabsHolder),
+-        )
++        setupEdgeToEdge()
++        binding.setupMatteGlass()
+         storeStateVariables()
+         setupTabs()
+         checkContactPermissions()
+@@ -235,6 +236,7 @@ class MainActivity : SimpleActivity(), RefreshContactsListener {
  
      private fun updateMenuColors() {
          binding.mainMenu.updateColors()
-+        binding.mainMenu.applyMatteSearchStyle()
++        binding.mainMenu.applyGlassSearchColors()
      }
  
      private fun storeStateVariables() {
+@@ -405,7 +407,6 @@ class MainActivity : SimpleActivity(), RefreshContactsListener {
+                     }?.apply {
+                         tabItemIcon.setImageDrawable(getTabIcon(index))
+                         tabItemLabel.text = getTabLabel(index)
+-                        AutofitHelper.create(tabItemLabel)
+                         binding.mainTabsHolder.addTab(this@tab)
+                     }
+                 }
 diff --git a/app/src/main/kotlin/org/fossify/contacts/activities/ViewContactActivity.kt b/app/src/main/kotlin/org/fossify/contacts/activities/ViewContactActivity.kt
-index d0a7cb70bd36a6f4b47b589c1487e90b20286824..6f0acd9a944aeb03ad5d9fd02d5eeb0854d08017 100644
+index d0a7cb70bd36a6f4b47b589c1487e90b20286824..b71e0e7190388c21ada6ad699515ab217c90dbd9 100644
 --- a/app/src/main/kotlin/org/fossify/contacts/activities/ViewContactActivity.kt
 +++ b/app/src/main/kotlin/org/fossify/contacts/activities/ViewContactActivity.kt
 @@ -23,6 +23,7 @@ import org.fossify.commons.extensions.*
@@ -90,6 +156,15 @@ index d0a7cb70bd36a6f4b47b589c1487e90b20286824..6f0acd9a944aeb03ad5d9fd02d5eeb08
  import org.fossify.contacts.R
  import org.fossify.contacts.databinding.*
  import org.fossify.contacts.dialogs.ChooseSocialDialog
+@@ -54,7 +55,7 @@ class ViewContactActivity : ContactActivity() {
+             return
+         }
+ 
+-        setupEdgeToEdge(padBottomSystem = listOf(binding.contactScrollview))
++        setupEdgeToEdge()
+ 
+         showFields = config.showContactFields
+         setupMenu()
 @@ -241,6 +242,7 @@ class ViewContactActivity : ContactActivity() {
          binding.contactSendEmail.setOnLongClickListener { toast(org.fossify.commons.R.string.send_email); true; }
  
@@ -107,90 +182,46 @@ index d0a7cb70bd36a6f4b47b589c1487e90b20286824..6f0acd9a944aeb03ad5d9fd02d5eeb08
  
      private fun launchEditContact(contact: Contact, editExactContact: Boolean) {
 diff --git a/app/src/main/kotlin/org/fossify/contacts/adapters/ContactsAdapter.kt b/app/src/main/kotlin/org/fossify/contacts/adapters/ContactsAdapter.kt
-index 162dd040c576e1fae29330d81e3c77f70dfdf4b9..8918c98740d18dac4bc67643e6b7c486db629c23 100644
+index 162dd040c576e1fae29330d81e3c77f70dfdf4b9..1bec83f3f9ddcc4f9c69ebdd69ad2802806a75b7 100644
 --- a/app/src/main/kotlin/org/fossify/contacts/adapters/ContactsAdapter.kt
 +++ b/app/src/main/kotlin/org/fossify/contacts/adapters/ContactsAdapter.kt
-@@ -36,6 +36,9 @@ import org.fossify.commons.interfaces.StartReorderDragListener
+@@ -36,6 +36,7 @@ import org.fossify.commons.interfaces.StartReorderDragListener
  import org.fossify.commons.models.RadioItem
  import org.fossify.commons.models.contacts.Contact
  import org.fossify.commons.views.MyRecyclerView
 +import org.fossify.contacts.helpers.applyMatteStyle
-+import org.fossify.contacts.helpers.refreshFrames
-+import org.fossify.contacts.helpers.refreshFramesOnRemoval
  import org.fossify.contacts.R
  import org.fossify.contacts.activities.SimpleActivity
  import org.fossify.contacts.activities.ViewContactActivity
-@@ -79,6 +82,7 @@ class ContactsAdapter(
- 
-     init {
-         setupDragListener(true)
-+        refreshFramesOnRemoval(recyclerView)
- 
-         if (enableDrag) {
-             touchHelper = ItemTouchHelper(ItemMoveCallback(this, viewType == VIEW_TYPE_GRID))
-@@ -480,6 +484,10 @@ class ContactsAdapter(
+@@ -480,6 +481,10 @@ class ContactsAdapter(
                      setOnTouchListener(null)
                  }
              }
 +
 +            if (viewType != VIEW_TYPE_GRID) {
-+                (view as ConstraintLayout).applyMatteStyle(location, textToHighlight.isNotEmpty(), holder.layoutPosition, contactItems.size)
++                (view as ConstraintLayout).applyMatteStyle(location, contact.starred == 1, showContactThumbnails)
 +            }
          }
      }
  
-@@ -505,5 +513,6 @@ class ContactsAdapter(
- 
-     override fun onRowClear(myViewHolder: ViewHolder?) {
-         onDragEndListener?.invoke()
-+        refreshFrames(recyclerView)
-     }
- }
 diff --git a/app/src/main/kotlin/org/fossify/contacts/adapters/GroupsAdapter.kt b/app/src/main/kotlin/org/fossify/contacts/adapters/GroupsAdapter.kt
-index 92dc6017579997ef2ef536562b31895940180e57..c6a14482c31f5fcc430c387f3812dbdd840c4bf2 100644
+index 92dc6017579997ef2ef536562b31895940180e57..7166b719290da461d5a1bfd0e1588a2d6106104d 100644
 --- a/app/src/main/kotlin/org/fossify/contacts/adapters/GroupsAdapter.kt
 +++ b/app/src/main/kotlin/org/fossify/contacts/adapters/GroupsAdapter.kt
-@@ -17,6 +17,8 @@ import org.fossify.commons.helpers.TAB_GROUPS
+@@ -17,6 +17,7 @@ import org.fossify.commons.helpers.TAB_GROUPS
  import org.fossify.commons.helpers.ensureBackgroundThread
  import org.fossify.commons.models.contacts.Group
  import org.fossify.commons.views.MyRecyclerView
 +import org.fossify.contacts.helpers.applyMatteStyle
-+import org.fossify.contacts.helpers.refreshFramesOnRemoval
  import org.fossify.contacts.R
  import org.fossify.contacts.activities.SimpleActivity
  import org.fossify.contacts.databinding.ItemGroupBinding
-@@ -35,6 +37,7 @@ class GroupsAdapter(
- 
-     init {
-         setupDragListener(true)
-+        refreshFramesOnRemoval(recyclerView)
-     }
- 
-     override fun getActionMenuId() = R.menu.cab_groups
-@@ -76,7 +79,7 @@ class GroupsAdapter(
-     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-         val group = groups[position]
-         holder.bindView(group, true, true) { itemView, layoutPosition ->
--            setupView(itemView, group)
-+            setupView(itemView, group, layoutPosition)
-         }
-         bindViewHolder(holder)
-     }
-@@ -152,7 +155,7 @@ class GroupsAdapter(
- 
-     private fun getSelectedItems() = groups.filter { selectedKeys.contains(it.id?.toInt()) } as ArrayList<Group>
- 
--    private fun setupView(view: View, group: Group) {
-+    private fun setupView(view: View, group: Group, position: Int) {
-         ItemGroupBinding.bind(view).apply {
-             groupFrame.isSelected = selectedKeys.contains(group.id!!.toInt())
-             val titleWithCnt = "${group.title} (${group.contactsCount})"
-@@ -172,6 +175,8 @@ class GroupsAdapter(
+@@ -172,6 +173,8 @@ class GroupsAdapter(
              if (showContactThumbnails) {
                  groupTmb.setImageDrawable(SimpleContactsHelper(activity).getColoredGroupIcon(group.title))
              }
 +
-+            applyMatteStyle(textToHighlight.isNotEmpty(), position, groups.size)
++            applyMatteStyle(showContactThumbnails)
          }
      }
  

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The colors of the glass look, made after the launcher. -->
+<resources>
+    <color name="glass_text">#D4D4D6</color>
+    <color name="glass_bright">#F4F4F5</color>
+    <color name="glass_muted">#A3A3A7</color>
+    <color name="glass_red">#FF9C9C</color>
+    <color name="glass_end">#C93A3A</color>
+    <color name="glass_on_accent">#121212</color>
+    <!-- white with a small alpha, the levels of brightness differ only by it -->
+    <color name="glass_key">#11FFFFFF</color>
+    <color name="glass_key_line">#12FFFFFF</color>
+    <color name="glass_key_action">#21FFFFFF</color>
+    <color name="glass_key_on">#38FFFFFF</color>
+    <color name="glass_key_on_line">#4DFFFFFF</color>
+    <color name="glass_tint">#A8121213</color>
+    <color name="glass_solid">#1A1A1B</color>
+</resources>

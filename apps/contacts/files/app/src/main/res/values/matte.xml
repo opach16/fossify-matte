@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="matte_search_hint">name or number</string>
-    <string name="matte_results">Results</string>
-    <string name="matte_phone">Phone</string>
-    <string name="matte_messengers">Messengers</string>
-    <string name="matte_dates">Dates</string>
-    <string name="matte_saved_in">Saved in</string>
+    <string name="matte_search_hint">name, number or company</string>
+    <string name="matte_new_contact">New contact</string>
+    <string name="matte_write">Message</string>
+    <plurals name="matte_people">
+        <item quantity="one">%d person</item>
+        <item quantity="other">%d people</item>
+    </plurals>
 </resources>

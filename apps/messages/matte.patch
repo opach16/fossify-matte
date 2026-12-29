@@ -12,13 +12,14 @@ index fed91b1d1c1cc42eaefd4e46350fe606b86b3e40..b0cd92859e85841fc34e88a8ce8bfe87
          targetSdk = project.libs.versions.app.build.targetSDK.get().toInt()
          versionName = project.property("VERSION_NAME").toString()
 diff --git a/app/src/main/kotlin/org/fossify/messages/App.kt b/app/src/main/kotlin/org/fossify/messages/App.kt
-index d069ccb704f96143924ecc537b171ad7bba4bda4..e4e0a5daa712c1d0f1e3a0d1a625e9a469753e67 100644
+index d069ccb704f96143924ecc537b171ad7bba4bda4..1e13d72a131f033a7cfa7593f3886065da904a7b 100644
 --- a/app/src/main/kotlin/org/fossify/messages/App.kt
 +++ b/app/src/main/kotlin/org/fossify/messages/App.kt
-@@ -11,11 +11,13 @@ import org.fossify.commons.helpers.PERMISSION_READ_CONTACTS
+@@ -11,11 +11,15 @@ import org.fossify.commons.helpers.PERMISSION_READ_CONTACTS
  import org.fossify.commons.helpers.ensureBackgroundThread
  import org.fossify.messages.extensions.rescheduleAllScheduledMessages
  import org.fossify.messages.helpers.MessagingCache
++import org.fossify.messages.helpers.setupMatteGlass
 +import org.fossify.messages.helpers.setupMatteStyle
  
  class App : FossifyApp() {
@@ -26,22 +27,44 @@ index d069ccb704f96143924ecc537b171ad7bba4bda4..e4e0a5daa712c1d0f1e3a0d1a625e9a4
  
      override fun onCreate() {
 +        setupMatteStyle()
++        setupMatteGlass()
          super.onCreate()
          if (hasPermission(PERMISSION_READ_CONTACTS)) {
              listOf(
 diff --git a/app/src/main/kotlin/org/fossify/messages/activities/MainActivity.kt b/app/src/main/kotlin/org/fossify/messages/activities/MainActivity.kt
-index ed15683b79c8a9ed811c2717ffb7a01754d83f44..0b217c7b3946ecc3ebaf6447af822b8c231f7320 100644
+index ed15683b79c8a9ed811c2717ffb7a01754d83f44..6a35b2ad8011462340aa26425d6850b7f6565993 100644
 --- a/app/src/main/kotlin/org/fossify/messages/activities/MainActivity.kt
 +++ b/app/src/main/kotlin/org/fossify/messages/activities/MainActivity.kt
-@@ -66,6 +66,7 @@ import org.fossify.messages.extensions.messagesDB
+@@ -66,6 +66,9 @@ import org.fossify.messages.extensions.messagesDB
  import org.fossify.messages.helpers.SEARCHED_MESSAGE_ID
  import org.fossify.messages.helpers.THREAD_ID
  import org.fossify.messages.helpers.THREAD_TITLE
++import org.fossify.messages.helpers.applyMatteSearchBackground
 +import org.fossify.messages.helpers.applyMatteStyle
++import org.fossify.messages.helpers.setupMatteGlass
  import org.fossify.messages.models.Conversation
  import org.fossify.messages.models.Events
  import org.fossify.messages.models.Message
-@@ -177,6 +178,7 @@ class MainActivity : SimpleActivity() {
+@@ -94,7 +97,8 @@ class MainActivity : SimpleActivity() {
+         setupOptionsMenu()
+         refreshMenuItems()
+ 
+-        setupEdgeToEdge(padBottomImeAndSystem = listOf(binding.conversationsList))
++        setupEdgeToEdge()
++        binding.setupMatteGlass()
+ 
+         checkAndDeleteOldRecycleBinMessages()
+         clearAllMessagesIfNeeded {
+@@ -124,7 +128,7 @@ class MainActivity : SimpleActivity() {
+         }
+ 
+         updateTextColors(binding.mainCoordinator)
+-        binding.searchHolder.setBackgroundColor(getProperBackgroundColor())
++        binding.applyMatteSearchBackground()
+ 
+         val properPrimaryColor = getProperPrimaryColor()
+         binding.noConversationsPlaceholder2.setTextColor(properPrimaryColor)
+@@ -177,6 +181,7 @@ class MainActivity : SimpleActivity() {
  
          binding.mainMenu.requireToolbar().setOnMenuItemClickListener { menuItem ->
              when (menuItem.itemId) {
@@ -49,7 +72,7 @@ index ed15683b79c8a9ed811c2717ffb7a01754d83f44..0b217c7b3946ecc3ebaf6447af822b8c
                  R.id.show_recycle_bin -> launchRecycleBin()
                  R.id.show_archived -> launchArchivedConversations()
                  R.id.settings -> launchSettings()
-@@ -212,6 +214,7 @@ class MainActivity : SimpleActivity() {
+@@ -212,6 +217,7 @@ class MainActivity : SimpleActivity() {
  
      private fun updateMenuColors() {
          binding.mainMenu.updateColors()
@@ -126,57 +149,67 @@ index 371896e4d8c730fc30bdfe36d7b024f789fd7a20..052750c5da1d7785dda3a723b64d4732
                  null, this, null, null
              )
 diff --git a/app/src/main/kotlin/org/fossify/messages/adapters/BaseConversationsAdapter.kt b/app/src/main/kotlin/org/fossify/messages/adapters/BaseConversationsAdapter.kt
-index 2d5c0857a2b8992001a015b3ac2efee6bf85e599..66480a637076f5dfdba932712445a02553135ffa 100644
+index 2d5c0857a2b8992001a015b3ac2efee6bf85e599..7b5b619fd68d48940cda02e2640c999a6139de44 100644
 --- a/app/src/main/kotlin/org/fossify/messages/adapters/BaseConversationsAdapter.kt
 +++ b/app/src/main/kotlin/org/fossify/messages/adapters/BaseConversationsAdapter.kt
-@@ -26,6 +26,11 @@ import org.fossify.messages.activities.SimpleActivity
+@@ -26,6 +26,7 @@ import org.fossify.messages.activities.SimpleActivity
  import org.fossify.messages.databinding.ItemConversationBinding
  import org.fossify.messages.extensions.config
  import org.fossify.messages.extensions.getAllDrafts
-+import org.fossify.messages.helpers.FramePart
 +import org.fossify.messages.helpers.applyMatteStyle
-+import org.fossify.messages.helpers.notifyFramesChanged
-+import org.fossify.messages.helpers.toFrameParts
-+import org.fossify.messages.helpers.unreadFirst
  import org.fossify.messages.models.Conversation
  
  @Suppress("LeakingThis")
-@@ -46,6 +51,7 @@ abstract class BaseConversationsAdapter(
+@@ -46,6 +47,9 @@ abstract class BaseConversationsAdapter(
      private var drafts = HashMap<Long, String>()
  
      private var recyclerViewState: Parcelable? = null
-+    private var frameParts = emptyMap<Long, FramePart>()
++    private var allConversations = emptyList<Conversation>()
++    private var showUnreadOnly = false
++    val unreadConversationsCount get() = allConversations.count { !it.read }
  
      init {
          setupDragListener(true)
-@@ -73,7 +79,7 @@ abstract class BaseConversationsAdapter(
+@@ -73,7 +77,13 @@ abstract class BaseConversationsAdapter(
          commitCallback: (() -> Unit)? = null,
      ) {
          saveRecyclerViewState()
 -        submitList(newConversations.toList(), commitCallback)
-+        submitList(newConversations.unreadFirst(), commitCallback)
++        allConversations = newConversations
++        submitList(newConversations.filter { !showUnreadOnly || !it.read }, commitCallback)
++    }
++
++    fun filterUnread(unreadOnly: Boolean, commitCallback: () -> Unit) {
++        showUnreadOnly = unreadOnly
++        submitList(allConversations.filter { !unreadOnly || !it.read }, commitCallback)
      }
  
      @SuppressLint("NotifyDataSetChanged")
-@@ -90,6 +96,13 @@ abstract class BaseConversationsAdapter(
-         }
-     }
- 
-+    override fun onCurrentListChanged(previousList: List<Conversation>, currentList: List<Conversation>) {
-+        super.onCurrentListChanged(previousList, currentList)
-+        val oldParts = frameParts
-+        frameParts = currentList.toFrameParts(activity)
-+        notifyFramesChanged(currentList, oldParts, frameParts) { it.threadId }
-+    }
-+
-     override fun getSelectableItemCount() = itemCount
- 
-     protected fun getSelectedItems() = currentList.filter {
-@@ -205,6 +218,7 @@ abstract class BaseConversationsAdapter(
+@@ -205,6 +215,7 @@ abstract class BaseConversationsAdapter(
                  placeholderName = conversation.title,
                  placeholderImage = placeholder
              )
-+            applyMatteStyle(conversation, frameParts[conversation.threadId] ?: FramePart(""))
++            applyMatteStyle(conversation)
+         }
+     }
+ 
+diff --git a/app/src/main/kotlin/org/fossify/messages/adapters/SearchResultsAdapter.kt b/app/src/main/kotlin/org/fossify/messages/adapters/SearchResultsAdapter.kt
+index 01523c4fdc7f1699b88ebb11e9c274b9c5b00822..ae5be34ec15c464e522ae61a5920ad3b9d6503c3 100644
+--- a/app/src/main/kotlin/org/fossify/messages/adapters/SearchResultsAdapter.kt
++++ b/app/src/main/kotlin/org/fossify/messages/adapters/SearchResultsAdapter.kt
+@@ -12,6 +12,7 @@ import org.fossify.commons.helpers.SimpleContactsHelper
+ import org.fossify.commons.views.MyRecyclerView
+ import org.fossify.messages.activities.SimpleActivity
+ import org.fossify.messages.databinding.ItemSearchResultBinding
++import org.fossify.messages.helpers.applyMatteStyle
+ import org.fossify.messages.models.SearchResult
+ 
+ class SearchResultsAdapter(
+@@ -86,6 +87,7 @@ class SearchResultsAdapter(
+             }
+ 
+             SimpleContactsHelper(activity).loadContactImage(searchResult.photoUri, searchResultImage, searchResult.title)
++            applyMatteStyle()
          }
      }
  

@@ -2,9 +2,6 @@
 <resources>
     <!-- used only by the shared code, there is no search here -->
     <string name="matte_search_hint">search</string>
-    <string name="matte_result">Result</string>
-    <string name="matte_from">From</string>
-    <string name="matte_to">To</string>
     <!-- the sliders and cursors follow the theme, that is green by default -->
     <color name="color_primary">@color/matte_accent</color>
     <color name="color_accent">@color/matte_accent</color>
@@ -14,4 +11,5 @@
         <item name="colorPrimaryDark">@color/matte_accent</item>
         <item name="colorAccent">@color/matte_accent</item>
     </style>
+    <string name="matte_swap">Swap units</string>
 </resources>

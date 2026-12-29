@@ -28,7 +28,7 @@ index 72f5838d9015dbc3775b3c8f9fa79004459b2dc3..b9369693071a2c9d5447839bad316025
          android:appCategory="productivity"
          android:icon="@mipmap/ic_launcher"
 diff --git a/app/src/main/kotlin/org/fossify/math/activities/MainActivity.kt b/app/src/main/kotlin/org/fossify/math/activities/MainActivity.kt
-index 990d72a6de43632e629bcc89b308f25eb52427ba..cb7d6e0ddbe6e49d2e3ba3eba00ecfbb9d8844f8 100644
+index 990d72a6de43632e629bcc89b308f25eb52427ba..556f7da5dfe6de11efe4cdd439a2b7674d582865 100644
 --- a/app/src/main/kotlin/org/fossify/math/activities/MainActivity.kt
 +++ b/app/src/main/kotlin/org/fossify/math/activities/MainActivity.kt
 @@ -1,5 +1,6 @@
@@ -38,7 +38,15 @@ index 990d72a6de43632e629bcc89b308f25eb52427ba..cb7d6e0ddbe6e49d2e3ba3eba00ecfbb
  import android.content.Context
  import android.content.Intent
  import android.os.Bundle
-@@ -132,6 +133,7 @@ class MainActivity : SimpleActivity(), Calculator {
+@@ -91,7 +92,6 @@ class MainActivity : SimpleActivity(), Calculator {
+         binding.btnEquals?.setVibratingOnClickListener { calc.handleEquals() }
+         binding.formula?.setOnLongClickListener { copyToClipboard(false) }
+         binding.result?.setOnLongClickListener { copyToClipboard(true) }
+-        AutofitHelper.create(binding.result)
+         AutofitHelper.create(binding.formula)
+         storeStateVariables()
+         binding.calculatorHolder?.let { updateViewColors(it, getProperTextColor()) }
+@@ -132,6 +132,7 @@ class MainActivity : SimpleActivity(), Calculator {
                  it?.background?.alpha = LOWER_ALPHA_INT
              }
          }
@@ -94,7 +102,7 @@ index 99b92cdf1153d7509faa48cc10dc778f1f6641ae..fcfbc1a3c42e7f750bac1b17a6216461
  
      override fun onBindViewHolder(holder: ViewHolder, position: Int) {
 diff --git a/app/src/main/kotlin/org/fossify/math/adapters/UnitTypesAdapter.kt b/app/src/main/kotlin/org/fossify/math/adapters/UnitTypesAdapter.kt
-index 1b0496436ecef074d7b53f8a887ae654105cf786..bfc9179ae7d164e0f0826b249f66d88b574f89b7 100644
+index 1b0496436ecef074d7b53f8a887ae654105cf786..fe543107ff4b4813c928e1a319828ede90691361 100644
 --- a/app/src/main/kotlin/org/fossify/math/adapters/UnitTypesAdapter.kt
 +++ b/app/src/main/kotlin/org/fossify/math/adapters/UnitTypesAdapter.kt
 @@ -1,5 +1,6 @@
@@ -104,27 +112,44 @@ index 1b0496436ecef074d7b53f8a887ae654105cf786..bfc9179ae7d164e0f0826b249f66d88b
  import android.graphics.drawable.LayerDrawable
  import android.graphics.drawable.RippleDrawable
  import android.view.View
-@@ -24,7 +25,7 @@ class UnitTypesAdapter(
- ) :
-     RecyclerView.Adapter<UnitTypesAdapter.ViewHolder>() {
-     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder =
--        ViewHolder(ItemUnitTypeBinding.inflate(activity.layoutInflater, parent, false))
-+        ViewHolder(ItemUnitTypeBinding.inflate(activity.layoutInflater, parent, false).apply { applyMatteStyle() })
+@@ -53,6 +54,7 @@ class UnitTypesAdapter(
  
-     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-         val item = items[position]
+                 binding.unitLabel.setTextColor(activity.getProperTextColor())
+                 binding.unitImage.applyColorFilter(activity.getProperPrimaryColor())
++                binding.applyMatteStyle()
+ 
+                 setOnClickListener {
+                     itemClick(id)
 diff --git a/app/src/main/kotlin/org/fossify/math/views/ConverterView.kt b/app/src/main/kotlin/org/fossify/math/views/ConverterView.kt
-index b8a4226e7459a8b2b60e11087c3960cf8717ec93..e48877ba72a7eedded69e1b732fd3eb1f39ccc70 100644
+index b8a4226e7459a8b2b60e11087c3960cf8717ec93..d44116b5668a7aafbc4ab3aecf88522df1bfded8 100644
 --- a/app/src/main/kotlin/org/fossify/math/views/ConverterView.kt
 +++ b/app/src/main/kotlin/org/fossify/math/views/ConverterView.kt
-@@ -1,5 +1,6 @@
+@@ -1,5 +1,7 @@
  package org.fossify.math.views
  
 +import org.fossify.math.helpers.applyMatteStyle
++import org.fossify.math.helpers.showMatteUnits
  import android.app.Activity
  import android.content.Context
  import android.content.res.ColorStateList
-@@ -137,6 +138,7 @@ class ConverterView @JvmOverloads constructor(
+@@ -12,7 +14,6 @@ import android.view.View
+ import android.widget.LinearLayout
+ import androidx.core.content.res.ResourcesCompat
+ import androidx.core.widget.TextViewCompat
+-import me.grantland.widget.AutofitHelper
+ import org.fossify.commons.dialogs.RadioGroupDialog
+ import org.fossify.commons.extensions.adjustAlpha
+ import org.fossify.commons.extensions.applyColorFilter
+@@ -56,8 +57,6 @@ class ConverterView @JvmOverloads constructor(
+         super.onFinishInflate()
+         binding = ViewConverterBinding.bind(this)
+ 
+-        AutofitHelper.create(binding.topUnitText)
+-        AutofitHelper.create(binding.bottomUnitText)
+ 
+         binding.swapButton?.setOnClickListener { switch() }
+ 
+@@ -137,6 +136,7 @@ class ConverterView @JvmOverloads constructor(
              it.background = drawable
              it.background?.alpha = MEDIUM_ALPHA_INT
          }
@@ -132,6 +157,26 @@ index b8a4226e7459a8b2b60e11087c3960cf8717ec93..e48877ba72a7eedded69e1b732fd3eb1
      }
  
      fun clear() {
+@@ -296,6 +296,7 @@ class ConverterView @JvmOverloads constructor(
+             // For unit conversion, now using BigDecimal throughout
+             val converted = convert(topUnit!!.withValue(topValue), bottomUnit!!).value
+             binding.bottomUnitText.text = formatter.bigDecimalToString(converted)
++            binding.showMatteUnits(this, topUnit!!.withValue(topValue), bottomUnit!!, formatter::bigDecimalToString, ::pickMatteUnit)
+         }
+     }
+ 
+@@ -355,6 +356,11 @@ class ConverterView @JvmOverloads constructor(
+         notifyUnitsChanged()
+     }
+ 
++    private fun pickMatteUnit(unit: Converter.Unit) {
++        updateUnits(unit, topUnit!!)
++        context.config.putLastConverterUnits(converter!!, topUnit!!, bottomUnit!!)
++    }
++
+     fun toggleNegative() {
+         var value = binding.topUnitText.text.toString()
+ 
 diff --git a/app/src/main/res/drawable/unit_type_background.xml b/app/src/main/res/drawable/unit_type_background.xml
 index 4388d3324c7b1667e669ab8d9299dab4437bd249..cfeb3c5ee9d24004239d5c6473fd53957a0c3f4a 100644
 --- a/app/src/main/res/drawable/unit_type_background.xml
