@@ -4,20 +4,13 @@ import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.ColorFilter
-import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PixelFormat
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffXfermode
-import android.graphics.Rect
 import android.graphics.RectF
-import android.graphics.RenderEffect
-import android.graphics.RenderNode
-import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
@@ -33,12 +26,12 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.constraintlayout.widget.ConstraintLayout
-import androidx.annotation.RequiresApi
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.children
@@ -46,6 +39,7 @@ import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.core.widget.NestedScrollView
+import androidx.core.widget.doAfterTextChanged
 import androidx.core.widget.TextViewCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.MaterialToolbar
@@ -62,32 +56,36 @@ import org.fossify.commons.views.MySearchMenu
 import org.fossify.@APP@.R
 
 /**
- * The look of the launcher: one surface over a blurred wallpaper, with glass at the bottom that blurs
- * the list below it. Everything is built at runtime, so that the upstream files stay easy to rebase.
+ * The look of a terminal, made after fzf and the floating windows of Neovim: plain black, thin rounded frames
+ * with an orange title in the top line, a prompt for the search and outlined keys at the bottom.
+ * Everything is built at runtime, so that the upstream files stay easy to rebase.
  */
-private const val BLUR_SCALE = 4
-private const val BLUR_RADIUS = 46f
-private const val FADE_HEIGHT = 26
-private const val SHEET_PADDING = 20
-private const val SHEET_SIDE = 3
-private const val KEY_RADIUS = 9f
+private const val FRAME_SIDE = 8
+private const val FRAME_LABEL = 20
+private const val FRAME_GAP = 12
+private const val FRAME_END = 4
+private const val TITLE_WIDTH_RATIO = 0.6f
+private const val SHEET_PADDING = 10
+private const val SHEET_SIDE = 4
+private const val KEY_RADIUS = 10f
 private const val KEY_GAP = 4
-private const val ROW_GAP = 5
+private const val ROW_GAP = 4
 private const val MUTED_ALPHA = 0.6f
-private const val TITLE_HEIGHT = 60
-private const val SEARCH_ROW_HEIGHT = 50
-private const val SCREEN_SIDE = 18
-private const val TITLE_SIZE = 19f
+private const val TITLE_HEIGHT = 56
+private const val SEARCH_ROW_HEIGHT = 48
+private const val SCREEN_SIDE = 13
+private const val CURSOR_WIDTH = 9
+private const val PROMPT = "❯"
 private const val SMALL_SIZE = 13f
 private const val TAB_SIZE = 15f
+private const val PROMPT_SIZE = 17f
 private const val KEY_TEXT_SIZE = 15f
-const val KEY_HEIGHT = 46
-const val KEY_HEIGHT_BIG = 54
+const val KEY_HEIGHT = 48
+const val KEY_HEIGHT_BIG = 52
 
-/** The wallpaper belongs to the default colors, any other theme gets its plain background. */
+/** These colors belong to the default theme, any other one keeps its own. */
 fun Context.hasGlass() = getProperBackgroundColor() == getColor(R.color.matte_background)
 
-/** The bright texts are for the wallpaper only. */
 fun Context.glassColor(colorId: Int) = when {
     hasGlass() -> getColor(colorId)
     colorId == R.color.glass_muted -> getProperTextColor().adjustAlpha(MUTED_ALPHA)
@@ -99,43 +97,22 @@ fun Context.glassFont(isBold: Boolean = false): Typeface =
 
 // ---------------------------------------------------------------- background
 
-/** The wallpaper is blurred and darkened in the file already. It is aligned to the window, not to the view that draws it. */
-class GlassWallpaper(private val context: Context, private val view: View? = null) : Drawable() {
-    private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
-    private val target = RectF()
-    private val location = IntArray(2)
-
+/** Plain black that is not a color drawable, so commons do not mix it up with their own backgrounds. */
+@Suppress("UNUSED_PARAMETER")
+class GlassWallpaper(private val context: Context, view: View? = null) : Drawable() {
     override fun draw(canvas: Canvas) {
-        val root = view?.rootView
-        if (root == null) {
-            target.set(bounds)
-        } else {
-            view!!.getLocationInWindow(location)
-            target.set(0f, 0f, root.width.toFloat(), root.height.toFloat())
-            target.offset(-location[0].toFloat(), -location[1].toFloat())
-        }
         canvas.save()
         canvas.clipRect(bounds)
-        canvas.drawBitmap(getBitmap(context), null, target, paint)
+        canvas.drawColor(context.getColor(R.color.matte_background))
         canvas.restore()
     }
 
-    override fun setAlpha(alpha: Int) {
-        paint.alpha = alpha
-    }
+    override fun setAlpha(alpha: Int) {}
 
     override fun setColorFilter(colorFilter: ColorFilter?) {}
 
     @Deprecated("Deprecated in Java")
     override fun getOpacity() = PixelFormat.OPAQUE
-
-    companion object {
-        private var bitmap: Bitmap? = null
-
-        private fun getBitmap(context: Context) = bitmap ?: BitmapFactory.decodeResource(
-            context.resources, R.drawable.matte_wallpaper, BitmapFactory.Options().apply { inScaled = false }
-        ).also { bitmap = it }
-    }
 }
 
 /** Commons paint the window and the top bars at every resume and scroll, this keeps them transparent. */
@@ -200,36 +177,128 @@ private fun View.findAppBar(): MyAppBarLayout? {
     return children.firstNotNullOfOrNull { it.findAppBar() }
 }
 
-// ---------------------------------------------------------------- glass
+// ---------------------------------------------------------------- frame
 
-/** Holds the views that are visible through the glass and tells the glass about every change of them. */
-class GlassSource(context: Context) : FrameLayout(context) {
-    var glass: View? = null
+/** A rounded frame around the content with the labels in its top line. It can be split into two frames. */
+class GlassFrame(context: Context) : FrameLayout(context) {
+    val title = context.glassText(TAB_SIZE, R.color.glass_bright, isBold = true)
+    val subtitle = context.glassText(SMALL_SIZE, R.color.glass_muted)
+    val secondTitle = context.glassText(TAB_SIZE, R.color.glass_bright, isBold = true)
 
-    override fun onDescendantInvalidated(child: View, target: View) {
-        super.onDescendantInvalidated(child, target)
-        glass?.invalidate()
+    private val margin = context.dp(FRAME_SIDE)
+    private val label = context.dp(FRAME_LABEL)
+    private val radius = KEY_RADIUS * resources.displayMetrics.density
+    private val clip = Path()
+    private val rect = RectF()
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = context.dp(1).toFloat()
+        color = context.getColor(R.color.glass_line)
+    }
+
+    /** Where the content of the second frame starts, 0 for a single frame. */
+    var splitTop = 0
+        set(value) {
+            if (field == value) return
+            field = value
+            secondTitle.isVisible = value > 0
+            secondTitle.translationY = (value - label).toFloat()
+            invalidate()
+        }
+
+    init {
+        setWillNotDraw(false)
+        setPadding(margin + 1, label, margin + 1, 1)
+        // the labels are in the padding, the content is cut by the frame
+        clipToPadding = false
+        arrayOf(title, secondTitle).forEach { addLabel(it, Gravity.START) }
+        addLabel(subtitle, Gravity.END)
+        title.setTextColor(context.getProperPrimaryColor())
+        secondTitle.setTextColor(context.getProperPrimaryColor())
+        secondTitle.isVisible = false
+        // an empty label would only cut the line
+        arrayOf(title, subtitle).forEach { label ->
+            label.isVisible = false
+            label.doAfterTextChanged { label.isVisible = !it.isNullOrEmpty() }
+        }
+        // the pages of a view pager come later, their lists end at the frame and not below the system bars
+        viewTreeObserver.addOnGlobalLayoutListener { keepInFrame() }
+    }
+
+    private fun addLabel(view: TextView, side: Int) {
+        view.gravity = Gravity.CENTER_VERTICAL
+        view.setPadding(context.dp(7), 0, context.dp(7), 0)
+        view.setBackgroundColor(context.getProperBackgroundColor())
+        super.addView(view, childCount, LayoutParams(LayoutParams.WRAP_CONTENT, label, Gravity.TOP or side).apply {
+            topMargin = -label
+            marginStart = context.dp(11)
+            marginEnd = context.dp(11)
+        })
+    }
+
+    fun setContent(view: View) = addView(view, 0, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED) {
+            // inside of a scroll view the frame takes only the space that is left by the keys
+            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(minimumHeight, MeasureSpec.EXACTLY))
+            return
+        }
+        val space = MeasureSpec.getSize(widthMeasureSpec) - 2 * margin - 2 * context.dp(11)
+        title.maxWidth = (space * TITLE_WIDTH_RATIO).toInt()
+        if (title.isVisible) title.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
+        subtitle.maxWidth = space - context.dp(FRAME_GAP) - if (title.isVisible) title.measuredWidth else 0
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
+    private fun forEachFrame(action: (RectF) -> Unit) {
+        val half = paint.strokeWidth / 2
+        val top = label / 2f
+        val end = height - half
+        val left = margin + half
+        val right = width - margin - half
+        if (splitTop > 0) {
+            val second = splitTop - label / 2f
+            action(rect.apply { set(left, top, right, second - context.dp(FRAME_GAP)) })
+            action(rect.apply { set(left, second, right, end) })
+        } else {
+            action(rect.apply { set(left, top, right, end) })
+        }
+    }
+
+    // the labels are children, so the lines have to be below them
+    override fun onDraw(canvas: Canvas) = forEachFrame { canvas.drawRoundRect(it, radius, radius, paint) }
+
+    override fun drawChild(canvas: Canvas, child: View, drawingTime: Long): Boolean {
+        if (child == title || child == subtitle || child == secondTitle) return super.drawChild(canvas, child, drawingTime)
+        clip.reset()
+        forEachFrame {
+            it.inset(paint.strokeWidth / 2, paint.strokeWidth / 2)
+            clip.addRoundRect(it, radius, radius, Path.Direction.CW)
+        }
+        canvas.save()
+        canvas.clipPath(clip)
+        val result = super.drawChild(canvas, child, drawingTime)
+        canvas.restore()
+        return result
     }
 }
 
-/** The bottom part of a screen. The content continues below it and gets blurred there. */
-class GlassSheet @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : LinearLayout(context, attrs) {
-    private var source: GlassSource? = null
-    private val hasGlass = context.hasGlass()
-    private val fade = context.dp(FADE_HEIGHT).toFloat()
-    private val fadePaint = Paint().apply {
-        shader = LinearGradient(0f, 0f, 0f, fade, 0, -0x1000000, Shader.TileMode.CLAMP)
-        xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
-    }
-    private val node by lazy { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) createNode() else null }
-    private val wallpaper = GlassWallpaper(context.applicationContext)
+private fun View.keepInFrame() {
+    when {
+        this is RecyclerView || this is ScrollView || this is NestedScrollView -> {
+            val space = context.dp(FRAME_END)
+            if (paddingBottom != space) updatePadding(bottom = space)
+        }
 
+        this is ViewGroup -> children.forEach { it.keepInFrame() }
+    }
+}
+
+/** The bottom part of a screen, with the search and the keys. */
+class GlassSheet(context: Context, val frame: GlassFrame) : LinearLayout(context) {
     init {
         orientation = VERTICAL
-        setWillNotDraw(false)
-        // touches must not reach the list below
-        isClickable = true
-        isSoundEffectsEnabled = false
         val side = context.dp(SHEET_SIDE)
         setPadding(side, context.dp(SHEET_PADDING), side, 0)
         ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
@@ -249,129 +318,41 @@ class GlassSheet @JvmOverloads constructor(context: Context, attrs: AttributeSet
         updatePadding(bottom = inset + context.dp(ROW_GAP))
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
-
-    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-        super.onLayout(changed, l, t, r, b)
-        post { source?.keepAbove(height) }
-    }
-
-    /** Moves the view to a container that this glass can see through. */
-    fun showThrough(view: View) {
-        if (view.parent is GlassSource) return
-        val parent = view.parent as ViewGroup
-        val index = parent.indexOfChild(view)
-        val params = view.layoutParams
-        parent.removeView(view)
-        source = GlassSource(context).apply {
-            addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-            glass = this@GlassSheet
-            // the pages of a view pager come later
-            viewTreeObserver.addOnGlobalLayoutListener { keepAbove(this@GlassSheet.height) }
-        }
-        parent.addView(source, index, params.apply { height = ViewGroup.LayoutParams.MATCH_PARENT })
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        if (!hasGlass) {
-            canvas.drawColor(context.getProperBackgroundColor())
-            return
-        }
-
-        if (source == null) return
-        val layer = canvas.saveLayer(0f, 0f, width.toFloat(), height.toFloat(), null)
-        canvas.drawColor(context.getColor(R.color.glass_solid))
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && canvas.isHardwareAccelerated) {
-            drawBlurred(canvas)
-        }
-        canvas.drawColor(context.getColor(R.color.glass_tint))
-        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), fadePaint)
-        canvas.restoreToCount(layer)
-    }
-
-    @RequiresApi(Build.VERSION_CODES.S)
-    private fun createNode() = RenderNode("glass").apply {
-        val radius = BLUR_RADIUS * resources.displayMetrics.density / BLUR_SCALE
-        setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP))
-    }
-
-    /** Blurs a small copy, that is a lot cheaper and looks the same. */
-    @RequiresApi(Build.VERSION_CODES.S)
-    private fun drawBlurred(canvas: Canvas) {
-        val source = source ?: return
-        val node = node ?: return
-        val smallWidth = (width / BLUR_SCALE).coerceAtLeast(1)
-        val smallHeight = (height / BLUR_SCALE).coerceAtLeast(1)
-        val scaleX = width / smallWidth.toFloat()
-        val scaleY = height / smallHeight.toFloat()
-        val own = IntArray(2).also { getLocationInWindow(it) }
-        val other = IntArray(2).also { source.getLocationInWindow(it) }
-
-        node.setPosition(0, 0, smallWidth, smallHeight)
-        val recording = node.beginRecording(smallWidth, smallHeight)
-        recording.scale(1 / scaleX, 1 / scaleY)
-        recording.save()
-        recording.translate(-own[0].toFloat(), -own[1].toFloat())
-        wallpaper.bounds = Rect(0, 0, rootView.width, rootView.height)
-        wallpaper.draw(recording)
-        recording.restore()
-        recording.translate((other[0] - own[0]).toFloat(), (other[1] - own[1]).toFloat())
-        source.draw(recording)
-        node.endRecording()
-
-        canvas.save()
-        canvas.scale(scaleX, scaleY)
-        canvas.drawRenderNode(node)
-        canvas.restore()
-    }
 }
 
-/** The end of every list has to be reachable above the glass. */
-private fun View.keepAbove(space: Int) {
-    when {
-        this is RecyclerView || this is ScrollView || this is NestedScrollView -> if (paddingBottom != space) {
-            (this as ViewGroup).clipToPadding = false
-            updatePadding(bottom = space)
-        }
-
-        this is ViewGroup -> children.forEach { it.keepAbove(space) }
-    }
-}
-
-/** Adds the glass to the bottom of a screen, the content is the view that scrolls below it. */
+/** Puts the content into a frame with the search and the keys below it. */
 fun ViewGroup.addGlassSheet(content: View): GlassSheet {
-    val sheet = GlassSheet(context)
-    val holder = FrameLayout(context)
+    val frame = GlassFrame(context)
+    val sheet = GlassSheet(context, frame)
+    val holder = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     val params = content.layoutParams
     val index = indexOfChild(content)
     removeView(content)
-    holder.addView(content, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-    holder.addView(
-        sheet, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM)
-    )
-    // the glass belongs to the bottom of the screen even if the content is short
+    frame.setContent(content)
+    holder.addView(frame, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+    holder.addView(sheet, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    // the keys belong to the bottom of the screen even if the content is short
     if (params.height == ViewGroup.LayoutParams.WRAP_CONTENT) params.height = ViewGroup.LayoutParams.MATCH_PARENT
     addView(holder, index, params)
-    sheet.showThrough(content)
     return sheet
 }
 
 // ---------------------------------------------------------------- keys
 
-enum class GlassKey { NORMAL, ACTION, ON, PRIMARY, DANGER }
+/** Only the outline shows the kind of a key, FILLED is for the single most important one. */
+enum class GlassKey { NORMAL, ACTION, ON, PRIMARY, FILLED, DANGER }
 
 fun Context.glassKeyBackground(look: GlassKey, inset: Int = 0): Drawable {
     val fill = when (look) {
-        GlassKey.NORMAL -> getColor(R.color.glass_key)
-        GlassKey.ACTION -> getColor(R.color.glass_key_action)
         GlassKey.ON -> getColor(R.color.glass_key_on)
-        GlassKey.PRIMARY -> getProperPrimaryColor()
+        GlassKey.FILLED -> getProperPrimaryColor()
         GlassKey.DANGER -> getColor(R.color.glass_end)
+        else -> Color.TRANSPARENT
     }
     val line = when (look) {
-        GlassKey.PRIMARY, GlassKey.DANGER -> fill
-        GlassKey.ON -> getColor(R.color.glass_key_on_line)
-        else -> getColor(R.color.glass_key_line)
+        GlassKey.DANGER -> fill
+        GlassKey.ON, GlassKey.PRIMARY, GlassKey.FILLED -> getProperPrimaryColor()
+        else -> getColor(R.color.glass_line)
     }
     val radius = KEY_RADIUS * resources.displayMetrics.density
     val shape = GradientDrawable().apply {
@@ -383,14 +364,15 @@ fun Context.glassKeyBackground(look: GlassKey, inset: Int = 0): Drawable {
         setColor(-1)
         cornerRadius = radius
     }
-    val ripple = RippleDrawable(ColorStateList.valueOf(getColor(R.color.glass_key_on)), shape, mask)
+    val ripple = RippleDrawable(ColorStateList.valueOf(getColor(R.color.glass_ripple)), shape, mask)
     return if (inset == 0) ripple else InsetDrawable(ripple, inset)
 }
 
 fun Context.glassKeyColor(look: GlassKey) = when (look) {
-    GlassKey.PRIMARY -> getColor(R.color.glass_on_accent)
+    GlassKey.ACTION, GlassKey.ON, GlassKey.PRIMARY -> getProperPrimaryColor()
+    GlassKey.FILLED -> getColor(R.color.glass_on_accent)
     GlassKey.DANGER -> getColor(android.R.color.white)
-    else -> glassColor(R.color.glass_bright)
+    GlassKey.NORMAL -> glassColor(R.color.glass_bright)
 }
 
 fun View.applyGlassKey(look: GlassKey) {
@@ -428,9 +410,9 @@ class GlassButton(context: Context) : LinearLayout(context) {
         if (iconId != 0) icon.setImageResource(iconId)
         icon.imageTintList = ColorStateList.valueOf(color)
         label.isVisible = showText
-        label.text = text
+        label.text = text.lowercase()
         label.setTextColor(color)
-        label.typeface = context.glassFont(isBold = look == GlassKey.PRIMARY || look == GlassKey.DANGER)
+        label.typeface = context.glassFont(isBold = look != GlassKey.NORMAL)
         label.updateLayoutParams<LayoutParams> { marginStart = if (iconId != 0) context.dp(9) else 0 }
         return this
     }
@@ -464,17 +446,15 @@ fun GlassSheet.addKeyRow(vararg keys: Pair<View, Float>, height: Int = KEY_HEIGH
 
 // ---------------------------------------------------------------- header
 
-/** The title of a screen with a small line below it. The search field goes to the glass. */
+/** The title and the small text are in the line of the frame, the tabs and the menu above it. */
 class GlassHeader(val title: TextView, val subtitle: TextView, val searchRow: LinearLayout) {
     fun setSubtitle(text: String) {
         // called at every layout
-        if (subtitle.text.toString() == text) return
-        subtitle.text = text
-        subtitle.isVisible = text.isNotEmpty()
+        if (subtitle.text.toString() != text) subtitle.text = text
     }
 }
 
-private fun Context.glassText(size: Float, colorId: Int, isBold: Boolean = false) = TextView(this).apply {
+fun Context.glassText(size: Float, colorId: Int, isBold: Boolean = false) = TextView(this).apply {
     setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
     setTextColor(context.glassColor(colorId))
     typeface = context.glassFont(isBold)
@@ -483,52 +463,68 @@ private fun Context.glassText(size: Float, colorId: Int, isBold: Boolean = false
     includeFontPadding = false
 }
 
-/** Splits the search bar of commons: the menu stays at the top next to the title, the rest moves to the glass. */
+/** Splits the search bar of commons: the menu stays at the top next to the tabs, the rest goes below the frame. */
 fun MySearchMenu.setupGlassHeader(titleText: String, sheet: GlassSheet): GlassHeader {
-    val title = context.glassText(TITLE_SIZE, R.color.glass_bright, isBold = true).apply { text = titleText }
-    val subtitle = context.glassText(SMALL_SIZE, R.color.glass_muted).apply {
-        isVisible = false
-        setPadding(0, context.dp(3), 0, 0)
-    }
-    val texts = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER_VERTICAL
-        addView(title)
-        addView(subtitle)
-    }
-
+    sheet.frame.title.text = titleText
     val toolbar = binding.topToolbar
     val icon = binding.topToolbarSearchIcon
     val field = binding.topToolbarSearch
     binding.toolbarContainer.removeAllViews()
     binding.searchBarContainer.removeAllViews()
-    binding.searchBarContainer.setPadding(context.dp(SCREEN_SIDE), 0, context.dp(4), 0)
+    binding.searchBarContainer.setPadding(context.dp(3), 0, context.dp(4), 0)
     binding.searchBarContainer.updateLayoutParams<ViewGroup.LayoutParams> { height = context.dp(TITLE_HEIGHT) }
     toolbar.setContentInsetsRelative(0, 0)
+    val tabs = FrameLayout(context).apply { id = R.id.matte_tabs }
     val top = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
         // otherwise the search field would get the focus at the start
         isFocusableInTouchMode = true
         defaultFocusHighlightEnabled = false
-        addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+        addView(tabs, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         addView(toolbar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT))
     }
     binding.searchBarContainer.addView(
         top, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
     )
 
+    val prompt = context.glassText(PROMPT_SIZE, R.color.glass_bright).apply {
+        text = PROMPT
+        gravity = Gravity.CENTER
+        setTextColor(context.getProperPrimaryColor())
+        setPadding(context.dp(14), 0, 0, 0)
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        setOnClickListener { icon.performClick() }
+    }
     val row = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(context.dp(3), 0, context.dp(3), 0)
-        icon.setPadding(context.dp(12), 0, context.dp(4), 0)
+        background = context.glassKeyBackground(GlassKey.NORMAL)
+        icon.setPadding(context.dp(12), 0, 0, 0)
+        addView(prompt, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT))
         addView(icon, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT))
         field.setPadding(context.dp(10), 0, 0, 0)
         addView(field, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
     }
-    sheet.addView(row, 0, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, context.dp(SEARCH_ROW_HEIGHT)))
+    // the icon is only the arrow for closing the search
+    row.viewTreeObserver.addOnGlobalLayoutListener {
+        if (icon.isVisible != isSearchOpen) icon.isVisible = isSearchOpen
+        if (prompt.isVisible == isSearchOpen) prompt.isVisible = !isSearchOpen
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        field.textCursorDrawable = GradientDrawable().apply {
+            setColor(context.glassColor(R.color.glass_bright))
+            setSize(context.dp(CURSOR_WIDTH), 0)
+        }
+    }
+    sheet.addView(row, 0, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, context.dp(SEARCH_ROW_HEIGHT)).apply {
+        setMargins(context.dp(FRAME_SIDE - SHEET_SIDE), 0, context.dp(FRAME_SIDE - SHEET_SIDE), context.dp(ROW_GAP))
+    })
     applyGlassSearchColors()
-    return GlassHeader(title, subtitle, row)
+    return GlassHeader(sheet.frame.title, sheet.frame.subtitle, row)
 }
+
+/** The tabs are next to the menu, setupGlassHeader has to be called before. */
+fun MySearchMenu.addGlassFilters(view: View) =
+    findViewById<FrameLayout>(R.id.matte_tabs).addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
 /** Commons set these colors at every resume. */
 fun MySearchMenu.applyGlassSearchColors() {
@@ -537,7 +533,7 @@ fun MySearchMenu.applyGlassSearchColors() {
         setHintTextColor(context.glassColor(R.color.glass_muted))
         typeface = context.glassFont()
     }
-    updateHintText(context.getString(R.string.matte_search_hint).replaceFirstChar { it.uppercase() })
+    updateHintText(context.getString(R.string.matte_search_hint).lowercase())
 }
 
 fun MaterialToolbar.applyGlassTitle(titleText: CharSequence?, subtitleText: String = "") {
@@ -559,29 +555,29 @@ fun TabLayout.applyGlassTabs() {
     setSelectedTabIndicator(null)
     setPadding(0, 0, 0, 0)
     // the padding of the layout itself would make it scroll
-    getChildAt(0)?.setPadding(context.dp(7), 0, context.dp(7), context.dp(4))
+    getChildAt(0)?.setPadding(context.dp(7), 0, context.dp(7), 0)
+    background = null
+    // commons paint it like a bar at the bottom
+    viewTreeObserver.addOnGlobalLayoutListener { if (background != null) background = null }
 }
 
-/** Moves the tabs of commons from the bottom to the title. */
+/** Moves the tabs of commons from the bottom to the top. */
 fun MySearchMenu.addGlassTabs(tabs: TabLayout) {
     (tabs.parent as ViewGroup).removeView(tabs)
-    addView(tabs, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    addGlassFilters(tabs)
     tabs.applyGlassTabs()
 }
 
 private fun TextView.applyGlassTab(isActive: Boolean) {
     setTextSize(TypedValue.COMPLEX_UNIT_SP, TAB_SIZE)
+    isAllCaps = false
+    // the original stays for the screen readers
+    if (contentDescription == null) contentDescription = text
+    if (text.toString() != text.toString().lowercase()) text = text.toString().lowercase()
     typeface = context.glassFont(isActive)
-    setTextColor(if (isActive) context.getColor(R.color.glass_on_accent) else context.glassColor(R.color.glass_text))
-    background = if (isActive) {
-        GradientDrawable().apply {
-            setColor(context.getProperPrimaryColor())
-            cornerRadius = 8 * resources.displayMetrics.density
-        }
-    } else {
-        null
-    }
-    setPadding(context.dp(10), context.dp(5), context.dp(10), context.dp(5))
+    setTextColor(if (isActive) context.getProperPrimaryColor() else context.glassColor(R.color.glass_muted))
+    background = null
+    setPadding(context.dp(10), context.dp(12), context.dp(10), context.dp(12))
 }
 
 /** Replaces updateBottomTabItemColors of commons, the tabs are at the top here. */
@@ -601,11 +597,15 @@ fun Context.updateGlassTab(view: View?, isActive: Boolean, drawableId: Int? = nu
 }
 
 /** The same tabs for filters that are not pages. */
-class GlassFilters(context: Context, names: List<String>, private val onSelected: (Int) -> Unit) : LinearLayout(context) {
+class GlassFilters(context: Context, names: List<String>, private val onSelected: (Int) -> Unit) : HorizontalScrollView(context) {
+    private val row = LinearLayout(context)
+
     init {
-        setPadding(context.dp(7), 0, context.dp(7), context.dp(8))
+        isHorizontalScrollBarEnabled = false
+        row.setPadding(context.dp(7), 0, context.dp(7), 0)
+        addView(row)
         names.forEachIndexed { index, name ->
-            addView(TextView(context).apply {
+            row.addView(TextView(context).apply {
                 text = name
                 setOnClickListener { onSelected(index) }
             })
@@ -613,12 +613,14 @@ class GlassFilters(context: Context, names: List<String>, private val onSelected
         select(0)
     }
 
-    fun select(index: Int) = children.forEachIndexed { i, view -> (view as TextView).applyGlassTab(i == index) }
+    fun tab(index: Int): View = row.getChildAt(index)
+
+    fun select(index: Int) = row.children.forEachIndexed { i, view -> (view as TextView).applyGlassTab(i == index) }
 }
 
 // ---------------------------------------------------------------- rows
 
-/** Plain rows without any frames, the padding is the same as at the title. */
+/** Plain rows, the frame is around the whole list. */
 fun View.applyGlassRow(minHeight: Int, endPadding: Int = SCREEN_SIDE) {
     setPadding(context.dp(SCREEN_SIDE), context.dp(6), context.dp(endPadding), context.dp(6))
     minimumHeight = context.dp(minHeight)
@@ -657,7 +659,9 @@ fun ConstraintLayout.glassIcon(drawableId: Int, color: Int): ImageView {
     return icon
 }
 
-const val ROW_TEXT_START = 33
+/** The rows of the lists have no icons, these are only in the forms and at the cards. */
+const val ROW_TEXT_START = 0
+const val ICON_TEXT_START = 33
 const val ROW_NAME_SIZE = 17f
 const val ROW_INFO_SIZE = 13f
 
@@ -668,40 +672,84 @@ fun TextView.applyGlassText(size: Float, colorId: Int, isBold: Boolean = false) 
     typeface = context.glassFont(isBold)
 }
 
-/** A flat switch with slightly rounded corners, the colors come from commons. */
+/** A switch that looks like the check boxes in a terminal. */
 fun MaterialSwitch.applyGlassShape() {
-    val density = resources.displayMetrics.density
     trackDecorationDrawable = null
     thumbIconDrawable = null
-    trackDrawable = GradientDrawable().apply {
-        setColor(-1)
-        cornerRadius = 6 * density
-        setSize(context.dp(40), context.dp(22))
+    thumbDrawable = GradientDrawable().apply {
+        setColor(Color.TRANSPARENT)
+        setSize(1, context.dp(24))
     }
-    val thumb = GradientDrawable().apply {
-        setColor(-1)
-        cornerRadius = 3 * density
-        setSize(context.dp(14), context.dp(14))
-    }
-    thumbDrawable = InsetDrawable(thumb, context.dp(4))
-    switchMinWidth = context.dp(40)
+    trackDrawable = BracketTrack(context)
+    switchMinWidth = context.dp(34)
 }
 
-/** A row of commons with a contact: a plain icon instead of the avatar, when these are turned off. */
+private class BracketTrack(private val context: Context) : Drawable() {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = context.glassFont()
+        textAlign = Paint.Align.RIGHT
+        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, TAB_SIZE, context.resources.displayMetrics)
+    }
+
+    override fun isStateful() = true
+
+    override fun onStateChange(state: IntArray): Boolean {
+        invalidateSelf()
+        return true
+    }
+
+    override fun draw(canvas: Canvas) {
+        val isChecked = android.R.attr.state_checked in state
+        paint.color = if (isChecked) context.getProperPrimaryColor() else context.glassColor(R.color.glass_muted)
+        val baseline = bounds.exactCenterY() - (paint.ascent() + paint.descent()) / 2
+        canvas.drawText(if (isChecked) "[x]" else "[ ]", bounds.right.toFloat(), baseline, paint)
+    }
+
+    override fun getIntrinsicWidth() = context.dp(34)
+
+    override fun getIntrinsicHeight() = context.dp(24)
+
+    override fun setAlpha(alpha: Int) {}
+
+    override fun setColorFilter(colorFilter: ColorFilter?) {}
+
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity() = PixelFormat.TRANSLUCENT
+}
+
+/** The mark of a favorite at the end of a row. */
+fun ConstraintLayout.glassStar(isShown: Boolean) {
+    val star = findViewById(R.id.matte_icon) ?: ImageView(context).also {
+        it.id = R.id.matte_icon
+        it.setImageResource(org.fossify.commons.R.drawable.ic_star_vector)
+        it.imageTintList = ColorStateList.valueOf(context.getProperPrimaryColor())
+        addView(it, ConstraintLayout.LayoutParams(context.dp(14), context.dp(14)).apply {
+            endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
+            topToTop = ConstraintLayout.LayoutParams.PARENT_ID
+            bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID
+        })
+    }
+    star.isVisible = isShown
+}
+
+/** A row of commons with a contact, without the avatar when these are turned off. */
 fun ConstraintLayout.applyGlassContact(
     image: ImageView,
     name: TextView,
     info: TextView?,
-    drawableId: Int,
-    iconColor: Int,
+    isStarred: Boolean,
     hasAvatar: Boolean,
     endPadding: Int = SCREEN_SIDE,
 ) {
-    applyGlassRow(if (info == null) 48 else 60, endPadding)
-    if (!hasAvatar) image.applyGlassRowIcon(drawableId, iconColor)
-    val start = context.dp(if (hasAvatar) 12 else ROW_TEXT_START - 20)
+    applyGlassRow(if (info == null) 48 else 56, endPadding)
+    glassStar(isStarred)
+    image.isVisible = hasAvatar
+    val start = context.dp(if (hasAvatar) 12 else 0)
     arrayOf(name, info).forEach { view ->
-        view?.updateLayoutParams<ConstraintLayout.LayoutParams> { marginStart = start }
+        view?.updateLayoutParams<ConstraintLayout.LayoutParams> {
+            marginStart = start
+            goneStartMargin = start
+        }
         view?.typeface = context.glassFont()
     }
     name.setTextColor(context.glassColor(R.color.glass_bright))

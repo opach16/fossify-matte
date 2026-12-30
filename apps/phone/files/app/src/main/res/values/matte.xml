@@ -30,4 +30,7 @@
         <item quantity="one">%d missed today</item>
         <item quantity="other">%d missed today</item>
     </plurals>
+    <string name="matte_hide_keys">Hide the keys</string>
+    <item name="matte_keypad" type="id" />
+    <string name="matte_keypad">Keypad</string>
 </resources>

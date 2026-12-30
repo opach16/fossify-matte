@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="matte_search_hint">file or folder</string>
-    <string name="matte_results">Results</string>
-    <string name="matte_files">Files</string>
+    <item name="resources" type="id" />
+    <item name="matte_label" type="id" />
+    <string name="matte_search_hint">Search files</string>
+    <string name="matte_storage">Storage</string>
+    <string name="matte_free">%1$s, %2$s free</string>
+    <string name="matte_name">Name</string>
+    <string name="matte_new">New</string>
+    <string name="matte_other_storage">Other storage…</string>
     <string name="matte_resources">Resources</string>
     <string name="matte_resource_add">Add</string>
     <string name="matte_resource_app">Pick a folder of this app</string>
@@ -15,7 +20,6 @@
     <string name="matte_resource_refresh">Refresh</string>
     <string name="matte_resource_remove">Remove from the list</string>
     <string name="matte_resource_copy">Copy to the phone</string>
-    <string name="matte_archive">Archive</string>
     <!-- the sliders and cursors follow the theme, that is green by default -->
     <color name="color_primary">@color/matte_accent</color>
     <color name="color_accent">@color/matte_accent</color>
@@ -25,6 +29,8 @@
         <item name="colorPrimaryDark">@color/matte_accent</item>
         <item name="colorAccent">@color/matte_accent</item>
     </style>
-    <!-- the outline of the first breadcrumb -->
-    <dimen name="material_button_corner_radius">0dp</dimen>
+    <plurals name="matte_selected">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
 </resources>

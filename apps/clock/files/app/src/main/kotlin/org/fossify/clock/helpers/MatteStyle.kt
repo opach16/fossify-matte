@@ -29,7 +29,6 @@ import org.fossify.clock.models.TimerState
 import org.fossify.commons.extensions.beGone
 import org.fossify.commons.extensions.getFormattedDuration
 import org.fossify.commons.extensions.getProperPrimaryColor
-import com.google.android.material.appbar.MaterialToolbar
 
 /**
  * The matte black look of this fork. Everything lives here, so that the upstream files
@@ -37,17 +36,21 @@ import com.google.android.material.appbar.MaterialToolbar
  */
 private const val ROW_HEIGHT = 60
 private const val LAP_HEIGHT = 44
-private const val SIDE = 18
+private const val SIDE = 13
 private const val CURRENT_SIZE = 22f
 private const val RINGING_TIME_SIZE = 64f
 
 /** Replaces the floating buttons, every page has its own keys in the glass. */
 fun ActivityMainBinding.applyMatteStyle() {
     val context = root.context
-    mainToolbar.applyGlassTitle(context.getString(R.string.clock))
+    mainToolbar.applyGlassTitle("")
     mainTabsHolder.applyGlassTabs()
+    (mainTabsHolder.parent as ViewGroup).removeView(mainTabsHolder)
+    mainToolbar.setContentInsetsRelative(0, 0)
+    mainToolbar.addView(mainTabsHolder)
     val sheet = mainHolder.addGlassSheet(viewPager)
     sheet.id = R.id.matte_sheet
+    sheet.frame.title.text = context.getString(R.string.clock)
 
     fun showPage(position: Int) {
         sheet.removeAllViews()
@@ -85,7 +88,7 @@ fun ActivityMainBinding.applyMatteStyle() {
 }
 
 private fun GlassSheet.addFabKey(pager: View, fabId: Int, text: String) {
-    val key = GlassButton(context).set(text, org.fossify.commons.R.drawable.ic_plus_vector, GlassKey.PRIMARY)
+    val key = GlassButton(context).set(text, 0, GlassKey.PRIMARY)
     key.setOnClickListener { pager.findViewById<View>(fabId)?.performClick() }
     addKeyRow(key to 1f, height = KEY_HEIGHT_BIG)
 }
@@ -115,7 +118,7 @@ private fun GlassSheet.showStopwatchKeys(pager: View) {
     }
 }
 
-/** The time is a row like the time zones below it, the next alarm belongs to the title. */
+/** The time is a row like the time zones below it, the next alarm is in the line of the frame. */
 fun FragmentClockBinding.applyMatteStyle() {
     val context = root.context
     val side = context.dp(SIDE)
@@ -131,10 +134,9 @@ fun FragmentClockBinding.applyMatteStyle() {
     clockAlarm.updateLayoutParams<ViewGroup.MarginLayoutParams> { height = 0 }
     timeZonesList.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = context.dp(10) }
     clockAlarm.doAfterTextChanged { text ->
-        root.rootView.findViewById<MaterialToolbar>(R.id.main_toolbar)?.let {
-            val alarm = text?.toString().orEmpty()
-            it.applyGlassTitle(it.title, if (alarm.isEmpty()) "" else context.getString(R.string.matte_next_alarm, alarm))
-        }
+        val alarm = text?.toString().orEmpty()
+        root.rootView.findViewById<GlassSheet>(R.id.matte_sheet)?.frame?.subtitle?.text =
+            if (alarm.isEmpty()) "" else context.getString(R.string.matte_next_alarm, alarm)
     }
 }
 
@@ -183,7 +185,6 @@ private fun Context.iconColor(isActive: Boolean) = if (isActive) getProperPrimar
 fun ItemAlarmBinding.applyMatteStyle(position: Int, count: Int) {
     val context = root.context
     root.applyGlassRow(ROW_HEIGHT)
-    root.glassIcon(R.drawable.ic_alarm_vector, context.iconColor(alarmSwitch.isChecked))
     val start = context.dp(ROW_TEXT_START)
     alarmTime.applyGlassText(ROW_NAME_SIZE, if (alarmSwitch.isChecked) R.color.glass_bright else R.color.glass_text)
     alarmTime.placeName(start, alarmSwitch.id, hasInfo = true, infoId = alarmDays.id)
@@ -204,7 +205,7 @@ fun ItemTimerBinding.applyMatteStyle(timer: Timer, position: Int, count: Int) {
     val state = timer.state
     val isActive = state is TimerState.Running || state is TimerState.Paused
     root.applyGlassRow(ROW_HEIGHT)
-    val start = context.dp(ROW_TEXT_START)
+    val start = context.dp(ICON_TEXT_START)
 
     val touch = context.dp(44)
     val iconPadding = context.dp(12)
@@ -310,7 +311,6 @@ fun ItemTimeZoneBinding.applyMatteStyle(position: Int, count: Int) {
         height = ViewGroup.LayoutParams.WRAP_CONTENT
         gravity = android.view.Gravity.CENTER_VERTICAL
     }
-    timeZoneHolder.glassIcon(R.drawable.ic_clock_vector, context.iconColor(false))
     timeZoneTitle.applyGlassText(ROW_NAME_SIZE, R.color.glass_bright)
     timeZoneTitle.updateLayoutParams<ConstraintLayout.LayoutParams> { height = ViewGroup.LayoutParams.WRAP_CONTENT }
     timeZoneTitle.placeName(

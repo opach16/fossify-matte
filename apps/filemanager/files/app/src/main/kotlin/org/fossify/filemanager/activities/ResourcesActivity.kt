@@ -1,5 +1,6 @@
 package org.fossify.filemanager.activities
 
+import org.fossify.filemanager.helpers.setupMatteGlass
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.database.ContentObserver
@@ -84,7 +85,8 @@ class ResourcesActivity : SimpleActivity(), ResourcesListener {
         super.onCreate(savedInstanceState)
         setContentView(binding.root)
         binding.apply {
-            setupEdgeToEdge(padBottomSystem = listOf(resourcesList), moveBottomSystem = listOf(resourcesFab))
+            setupEdgeToEdge()
+            setupMatteGlass()
             setupMaterialScrollListener(resourcesList, resourcesAppbar)
             resourcesFab.setOnClickListener { createDocument() }
             resourcesPlaceholder.setTextColor(getProperTextColor())

@@ -33,4 +33,6 @@
         <item quantity="many">%d nieodebranych dzisiaj</item>
         <item quantity="other">%d nieodebranych dzisiaj</item>
     </plurals>
+    <string name="matte_hide_keys">Schowaj klawisze</string>
+    <string name="matte_keypad">Klawiatura</string>
 </resources>

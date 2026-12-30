@@ -11,4 +11,5 @@
         <item quantity="other">%d unread</item>
     </plurals>
     <string name="matte_new_message">New message</string>
+    <item name="matte_thread" type="id" />
 </resources>

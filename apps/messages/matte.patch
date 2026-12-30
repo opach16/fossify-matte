@@ -81,7 +81,7 @@ index ed15683b79c8a9ed811c2717ffb7a01754d83f44..6a35b2ad8011462340aa26425d6850b7
  
      private fun loadMessages() {
 diff --git a/app/src/main/kotlin/org/fossify/messages/activities/ThreadActivity.kt b/app/src/main/kotlin/org/fossify/messages/activities/ThreadActivity.kt
-index 371896e4d8c730fc30bdfe36d7b024f789fd7a20..052750c5da1d7785dda3a723b64d4732e16d8802 100644
+index 371896e4d8c730fc30bdfe36d7b024f789fd7a20..982d758f516196750490bf3c53289446daea9e26 100644
 --- a/app/src/main/kotlin/org/fossify/messages/activities/ThreadActivity.kt
 +++ b/app/src/main/kotlin/org/fossify/messages/activities/ThreadActivity.kt
 @@ -55,6 +55,7 @@ import org.fossify.commons.dialogs.PermissionRequiredDialog
@@ -101,16 +101,17 @@ index 371896e4d8c730fc30bdfe36d7b024f789fd7a20..052750c5da1d7785dda3a723b64d4732
  import org.fossify.messages.helpers.AudioPlayerManager
  import org.fossify.messages.helpers.CAPTURE_AUDIO_INTENT
  import org.fossify.messages.helpers.CAPTURE_PHOTO_INTENT
-@@ -308,7 +311,7 @@ class ThreadActivity : SimpleActivity() {
+@@ -308,7 +311,8 @@ class ThreadActivity : SimpleActivity() {
          }
  
          val bottomBarColor = getBottomBarColor()
 -        binding.messageHolder.root.setBackgroundColor(bottomBarColor)
++        binding.applyMatteStyle()
 +        binding.messageHolder.applyMatteStyle()
          binding.shortCodeHolder.root.setBackgroundColor(bottomBarColor)
      }
  
-@@ -859,9 +862,9 @@ class ThreadActivity : SimpleActivity() {
+@@ -859,9 +863,9 @@ class ThreadActivity : SimpleActivity() {
          val textColor = getProperTextColor()
  
          binding.messageHolder.apply {
@@ -122,7 +123,7 @@ index 371896e4d8c730fc30bdfe36d7b024f789fd7a20..052750c5da1d7785dda3a723b64d4732
              }
  
              confirmManageContacts.applyColorFilter(textColor)
-@@ -1070,6 +1073,7 @@ class ThreadActivity : SimpleActivity() {
+@@ -1070,6 +1074,7 @@ class ThreadActivity : SimpleActivity() {
          } else {
              participants.getThreadTitle()
          }
@@ -130,7 +131,7 @@ index 371896e4d8c730fc30bdfe36d7b024f789fd7a20..052750c5da1d7785dda3a723b64d4732
      }
  
      @SuppressLint("MissingPermission")
-@@ -1327,7 +1331,7 @@ class ThreadActivity : SimpleActivity() {
+@@ -1327,7 +1332,7 @@ class ThreadActivity : SimpleActivity() {
      ): Boolean {
          val isSentFromDifferentKnownSIM =
              prevSIMId != -1 && message.subscriptionId != -1 && prevSIMId != message.subscriptionId
@@ -139,7 +140,7 @@ index 371896e4d8c730fc30bdfe36d7b024f789fd7a20..052750c5da1d7785dda3a723b64d4732
      }
  
      @SuppressLint("MissingPermission")
-@@ -2037,7 +2041,7 @@ class ThreadActivity : SimpleActivity() {
+@@ -2037,7 +2042,7 @@ class ThreadActivity : SimpleActivity() {
              R.drawable.ic_send_vector
          }
          ResourcesCompat.getDrawable(resources, drawableResId, theme)?.apply {

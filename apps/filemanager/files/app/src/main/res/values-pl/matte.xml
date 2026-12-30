@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="matte_search_hint">plik lub folder</string>
-    <string name="matte_results">Wyniki</string>
-    <string name="matte_files">Pliki</string>
+    <string name="matte_search_hint">Szukaj pliku</string>
+    <string name="matte_storage">Pamięć</string>
+    <string name="matte_free">%1$s, %2$s wolne</string>
+    <string name="matte_name">Nazwa</string>
+    <string name="matte_new">Nowy</string>
+    <string name="matte_other_storage">Inna pamięć…</string>
     <string name="matte_resources">Zasoby</string>
     <string name="matte_resource_add">Dodaj</string>
     <string name="matte_resource_app">Wskaż folder tej aplikacji</string>
@@ -15,5 +18,10 @@
     <string name="matte_resource_refresh">Odśwież</string>
     <string name="matte_resource_remove">Usuń z listy</string>
     <string name="matte_resource_copy">Kopiuj na telefon</string>
-    <string name="matte_archive">Archiwum</string>
+    <plurals name="matte_selected">
+        <item quantity="one">%d zaznaczony</item>
+        <item quantity="few">%d zaznaczone</item>
+        <item quantity="many">%d zaznaczonych</item>
+        <item quantity="other">%d zaznaczone</item>
+    </plurals>
 </resources>

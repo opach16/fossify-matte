@@ -58,7 +58,7 @@ case $APP in
         shot sms; alive "przychodzący SMS" ;;
     phone)
         # klawisze na głównym ekranie wpisują numer do wyszukiwarki
-        ui; for k in 6 0 5; do tap "dialpad_${k}_holder"; done
+        ui; tap matte_keypad; ui; for k in 6 0 5; do tap "dialpad_${k}_holder"; done
         ui; grep -q 'text="605"[^>]*:id/top_toolbar_search"' "$T/u.xml" || die "klawisze nie wpisują numeru"
         shot keys; alive "klawisze"
         a shell input keyevent KEYCODE_SLEEP; sleep 2      # przy wygaszonym ekranie dzwoni na pełny ekran
@@ -121,18 +121,18 @@ case $APP in
         ui; for b in btn_7 btn_multiply btn_8 btn_equals; do tap "$b"; done
         shot result; alive "działanie"
         ui; grep -q 'text="56"' "$T/u.xml" || die "7 × 8 nie dało 56"
-        tap unit_converter; sleep 2; shot units; alive "lista przeliczników"
+        tapt converter; sleep 2; shot units; alive "lista przeliczników"
         ui; tap unit_background; sleep 2; ui; tap btn_5
         shot converter; alive "przelicznik"
         ui; grep -q 'resource-id="[^"]*:id/top_unit_text"' "$T/u.xml" && grep -q 'text="5"[^>]*:id/top_unit_text"' "$T/u.xml" || die "przelicznik nie przyjął liczby" ;;
     filemanager)
-        ui; tapt AProba; sleep 2; shot folder; alive "folder"
+        ui; tapt 'AProba\/'; sleep 2; shot folder; alive "folder"
         ui; grep -q 'text="plik.txt"' "$T/u.xml" || die "w folderze nie widać pliku"
         a shell rm -r /sdcard/AProba
-        a shell input keyevent KEYCODE_BACK; sleep 1; ui; tapt Storage; sleep 3
+        a shell input keyevent KEYCODE_BACK; sleep 1; ui; tapt storage; sleep 3
         shot storage; alive "analiza pamięci"
         ui; grep -q ':id/free_space_value"' "$T/u.xml" || die "analiza pamięci się nie otworzyła"
-        tap resources; sleep 2; shot resources; alive "zasoby"
+        ui; tap resources; sleep 2; shot resources; alive "zasoby"
         ui; grep -q 'text="Other place…"' "$T/u.xml" || die "lista zasobów się nie otworzyła" ;;
 esac
 echo "$NAME: próba na emulatorze udana"

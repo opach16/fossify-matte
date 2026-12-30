@@ -1,5 +1,6 @@
 package org.fossify.filemanager.adapters
 
+import org.fossify.filemanager.helpers.refreshCheckBoxes
 import android.graphics.drawable.Drawable
 import android.util.TypedValue
 import android.view.Menu
@@ -15,9 +16,9 @@ import org.fossify.filemanager.R
 import org.fossify.filemanager.activities.SimpleActivity
 import org.fossify.filemanager.databinding.ItemFileDirListBinding
 import org.fossify.filemanager.helpers.DocumentItem
-import org.fossify.filemanager.helpers.applyMatteFileRow
+import org.fossify.filemanager.helpers.applyMatteResourceRow
 
-/** One row: a resource, an app that has some, or a file in a resource. Rows with the same section share a frame. */
+/** One row: a resource, an app that has some, or a file in a resource. The first row of a section has its name above it. */
 data class ResourceRow(
     val key: String,
     val section: String,
@@ -69,9 +70,9 @@ class ResourcesAdapter(
 
     override fun getItemKeyPosition(key: Int) = rows.indexOfFirst { it.key.hashCode() == key }
 
-    override fun onActionModeCreated() {}
+    override fun onActionModeCreated() = refreshCheckBoxes(recyclerView)
 
-    override fun onActionModeDestroyed() {}
+    override fun onActionModeDestroyed() = refreshCheckBoxes(recyclerView)
 
     override fun getItemCount() = rows.size
 
@@ -83,8 +84,8 @@ class ResourcesAdapter(
         val row = rows[position]
         holder.bindView(row, true, row.isSelectable) { itemView, _ ->
             setupView(ItemFileDirListBinding.bind(itemView), row)
-            val first = rows.indexOfFirst { it.section == row.section }
-            itemView.applyMatteFileRow(row.section, false, position - first, rows.count { it.section == row.section })
+            val label = if (row.document == null && rows.indexOfFirst { it.section == row.section } == position) row.section else ""
+            itemView.applyMatteResourceRow(row, label, actModeCallback.isSelectable, selectedKeys.contains(row.key.hashCode()))
         }
         bindViewHolder(holder)
     }

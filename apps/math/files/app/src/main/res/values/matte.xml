@@ -12,4 +12,6 @@
         <item name="colorAccent">@color/matte_accent</item>
     </style>
     <string name="matte_swap">Swap units</string>
+    <string name="matte_counting">calculate</string>
+    <string name="matte_converter">converter</string>
 </resources>

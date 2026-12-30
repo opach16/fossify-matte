@@ -1,13 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="matte_search_hint">event</string>
+    <string name="matte_search_hint">Search events</string>
     <string name="matte_week">week %d</string>
-    <string name="matte_when">When</string>
-    <string name="matte_attendees">Attendees</string>
-    <string name="matte_visibility">Visibility</string>
-    <string name="matte_availability">Availability</string>
-    <string name="matte_calendar">Calendar</string>
-    <string name="matte_status">Status</string>
+    <string name="matte_month">Month</string>
+    <string name="matte_week_view">Week</string>
+    <string name="matte_list">List</string>
+    <string name="matte_no_events">no events</string>
+    <string name="matte_change">change</string>
     <!-- the sliders and cursors follow the theme, that is green by default -->
     <color name="color_primary">@color/matte_accent</color>
     <color name="color_accent">@color/matte_accent</color>
@@ -17,4 +16,5 @@
         <item name="colorPrimaryDark">@color/matte_accent</item>
         <item name="colorAccent">@color/matte_accent</item>
     </style>
+    <string name="matte_events">Events</string>
 </resources>

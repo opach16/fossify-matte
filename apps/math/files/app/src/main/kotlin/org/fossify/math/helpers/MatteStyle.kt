@@ -36,7 +36,7 @@ private const val DIGIT_SIZE = 22f
 private const val HISTORY_SIZE = 17f
 private const val HISTORY_COUNT = 3
 private const val HISTORY_DELAY = 400L
-private const val DISPLAY_SIDE = 17
+private const val DISPLAY_SIDE = 13
 private const val DISPLAY_WEIGHT = 5f
 private const val DISPLAY_WEIGHT_LANDSCAPE = 1.6f
 private const val RESULT_LINES = 3
@@ -59,7 +59,7 @@ fun View.applyMatteFont() {
 
 private fun TextView.applyMatteKey(look: GlassKey) {
     applyGlassKey(look)
-    typeface = context.glassFont(isBold = look == GlassKey.PRIMARY)
+    typeface = context.glassFont(isBold = look != GlassKey.NORMAL)
     setTextSize(TypedValue.COMPLEX_UNIT_SP, DIGIT_SIZE)
     updateLayoutParams<ViewGroup.MarginLayoutParams> {
         val side = context.dp(KEY_SIDE_MARGIN)
@@ -72,6 +72,8 @@ private fun TextView.applyMatteKey(look: GlassKey) {
 private fun ViewGroup.splitHeight(display: View, weight: Float) {
     val side = context.dp(KEY_SIDE_MARGIN + 3)
     setPadding(0, 0, 0, side)
+    // the original sum is bigger than these weights
+    (this as? LinearLayout)?.weightSum = 0f
     children.forEach {
         val isDisplay = it == display
         it.updateLayoutParams<LinearLayout.LayoutParams> {
@@ -87,17 +89,27 @@ fun ActivityMainBinding.applyMatteStyle() {
     val formula = formula ?: return
     val result = result ?: return
     val context = root.context
-    mainToolbar.applyGlassTitle(context.getString(R.string.app_launcher_name))
+    mainToolbar.applyGlassTitle("")
+    if (mainToolbar.findViewById<View>(R.id.matte_tabs) == null) {
+        val names = listOf(R.string.matte_counting, R.string.matte_converter).map { context.getString(it) }
+        val tabs = GlassFilters(context, names) {
+            if (it == 1) mainToolbar.menu.performIdentifierAction(R.id.unit_converter, 0)
+        }
+        tabs.id = R.id.matte_tabs
+        mainToolbar.menu.findItem(R.id.unit_converter).isVisible = false
+        mainToolbar.setContentInsetsRelative(0, 0)
+        mainToolbar.addView(tabs)
+    }
 
     if (formula.parent == holder) {
-        holder.addMatteDisplay(formula, result)
+        holder.addMatteDisplay(formula, result) { mainToolbar.menu.performIdentifierAction(R.id.history, 0) }
     }
 
     arrayOf(btn0, btn1, btn2, btn3, btn4, btn5, btn6, btn7, btn8, btn9, btnDecimal)
         .forEach { it?.applyMatteKey(GlassKey.NORMAL) }
     arrayOf(btnPercent, btnPower, btnRoot, btnClear, btnReset, btnDivide, btnMultiply, btnPlus, btnMinus)
         .forEach { it?.applyMatteKey(GlassKey.ACTION) }
-    btnEquals?.applyMatteKey(GlassKey.PRIMARY)
+    btnEquals?.applyMatteKey(GlassKey.FILLED)
 
     formula.setTextColor(context.getColor(R.color.glass_bright))
     formula.typeface = context.glassFont()
@@ -106,7 +118,7 @@ fun ActivityMainBinding.applyMatteStyle() {
 }
 
 /** The last calculations continue into the current one, that is a single line. */
-private fun ViewGroup.addMatteDisplay(formula: TextView, result: TextView) {
+private fun ViewGroup.addMatteDisplay(formula: TextView, result: TextView, openHistory: () -> Unit) {
     val lines = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.BOTTOM
@@ -132,9 +144,15 @@ private fun ViewGroup.addMatteDisplay(formula: TextView, result: TextView) {
     result.maxWidth = (resources.displayMetrics.widthPixels * RESULT_WIDTH_RATIO).toInt()
     current.addView(formula, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = context.dp(12) })
     current.addView(result, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-    addView(display, 0, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+    val frame = GlassFrame(context).apply {
+        setContent(display)
+        title.text = context.getString(R.string.app_launcher_name)
+        subtitle.text = context.getString(org.fossify.math.R.string.history).lowercase()
+        subtitle.setOnClickListener { openHistory() }
+    }
+    addView(frame, 0, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
     val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-    splitHeight(display, if (isLandscape) DISPLAY_WEIGHT_LANDSCAPE else DISPLAY_WEIGHT)
+    splitHeight(frame, if (isLandscape) DISPLAY_WEIGHT_LANDSCAPE else DISPLAY_WEIGHT)
 
     val refresh = Runnable {
         HistoryHelper(context.applicationContext).getHistory { lines.showMatteHistory(it, formula, result) }
@@ -187,11 +205,16 @@ fun ViewUnitConverterBinding.applyMatteStyle() {
     arrayOf(btnClear, btnPlusMinus).forEach { it.applyMatteKey(GlassKey.ACTION) }
 
     if (converterHolder.findViewById<View>(R.id.matte_swap) == null) {
-        val swap = GlassButton(context).set(context.getString(R.string.matte_swap), R.drawable.ic_swap_vertical_vector, GlassKey.PRIMARY)
+        val swap = GlassButton(context)
         swap.id = R.id.matte_swap
         swap.setOnClickListener { viewConverter.root.switch() }
         converterHolder.addView(swap, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        converterHolder.splitHeight(viewConverter.root, UNITS_WEIGHT)
+        val units = viewConverter.root
+        converterHolder.removeView(units)
+        val frame = GlassFrame(context)
+        frame.setContent(units)
+        converterHolder.addView(frame, 0, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        converterHolder.splitHeight(frame, UNITS_WEIGHT)
         swap.updateLayoutParams<LinearLayout.LayoutParams> {
             weight = 0f
             height = context.dp(KEY_HEIGHT)
@@ -199,6 +222,9 @@ fun ViewUnitConverterBinding.applyMatteStyle() {
             setMargins(side, context.dp(KEY_TOP_MARGIN), side, 0)
         }
     }
+    // the activity changes the colors of all the texts at every resume
+    converterHolder.findViewById<GlassButton>(R.id.matte_swap)
+        .set(context.getString(R.string.matte_swap), R.drawable.ic_swap_vertical_vector, GlassKey.PRIMARY)
 }
 
 fun ViewConverterBinding.applyMatteStyle() {
@@ -232,6 +258,7 @@ private fun ConstraintLayout.applyMatteUnit(name: TextView, value: TextView, isS
     name.gravity = Gravity.CENTER_VERTICAL
     name.updateLayoutParams<ConstraintLayout.LayoutParams> {
         setMargins(0, 0, 0, 0)
+        marginStart = 0
         bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID
     }
     value.updateLayoutParams<ConstraintLayout.LayoutParams> {

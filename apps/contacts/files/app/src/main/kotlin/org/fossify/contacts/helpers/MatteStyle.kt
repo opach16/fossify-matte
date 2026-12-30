@@ -11,7 +11,6 @@ import androidx.core.content.edit
 import androidx.core.view.children
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
-import androidx.core.view.updatePadding
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager.widget.ViewPager
 import com.google.android.material.floatingactionbutton.FloatingActionButton
@@ -19,6 +18,7 @@ import org.fossify.commons.extensions.beGone
 import org.fossify.commons.extensions.getProperPrimaryColor
 import org.fossify.commons.extensions.getSharedPrefs
 import org.fossify.commons.helpers.SHOW_CONTACT_THUMBNAILS
+import org.fossify.commons.helpers.SHOW_PHONE_NUMBERS
 import org.fossify.commons.models.contacts.Contact
 import org.fossify.contacts.R
 import org.fossify.contacts.databinding.ActivityGroupContactsBinding
@@ -33,7 +33,7 @@ import org.fossify.contacts.extensions.config
  * only need one-line calls and stay easy to rebase.
  */
 private const val SCROLLER_PADDING = 36
-private const val SIDE = 18
+private const val SIDE = 13
 private const val CARD_ROW = 46
 private const val SMALL_KEY_WEIGHT = 0.45f
 
@@ -44,18 +44,21 @@ fun Context.setupMatteContacts() {
     if (!prefs.contains(SHOW_CONTACT_THUMBNAILS)) {
         prefs.edit { putBoolean(SHOW_CONTACT_THUMBNAILS, false) }
     }
+    if (!prefs.contains(SHOW_PHONE_NUMBERS)) {
+        prefs.edit { putBoolean(SHOW_PHONE_NUMBERS, true) }
+    }
 }
 
-/** The tabs go to the title, the search and the action of the current page to the glass. */
+/** The tabs go to the top, the search and the action of the current page below the frame. */
 fun ActivityMainBinding.setupMatteGlass() {
     val context = root.context
-    mainMenu.addGlassTabs(mainTabsHolder)
     viewPager.updateLayoutParams<ConstraintLayout.LayoutParams> {
         bottomToTop = ConstraintLayout.LayoutParams.UNSET
         bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID
     }
     val sheet = mainHolder.addGlassSheet(viewPager)
     val header = mainMenu.setupGlassHeader(context.getString(org.fossify.commons.R.string.contacts_tab), sheet)
+    mainMenu.addGlassTabs(mainTabsHolder)
     val add = GlassButton(context)
     val dialpad = GlassButton(context)
         .set(context.getString(R.string.dialpad), org.fossify.commons.R.drawable.ic_dialpad_vector, GlassKey.NORMAL, showText = false)
@@ -67,11 +70,11 @@ fun ActivityMainBinding.setupMatteGlass() {
     }
 
     add.setOnClickListener { currentPage()?.findViewById<View>(R.id.fragment_fab)?.performClick() }
-    add.set(context.getString(R.string.matte_new_contact), org.fossify.commons.R.drawable.ic_plus_vector, GlassKey.PRIMARY)
+    add.set(context.getString(R.string.matte_new_contact), 0, GlassKey.PRIMARY)
     root.viewTreeObserver.addOnGlobalLayoutListener {
         mainDialpadButton.isVisible = false
         dialpad.isVisible = context.config.showDialpadButton
-        viewPager.children.forEach { it.keepScrollerAbove(sheet.height) }
+        viewPager.children.forEach { it.hideFab() }
         val count = (viewPager.findViewById<View>(R.id.contacts_fragment)?.findViewById<RecyclerView>(R.id.fragment_list))?.adapter?.itemCount ?: 0
         header.setSubtitle(if (count == 0) "" else context.resources.getQuantityString(R.plurals.matte_people, count, count))
         val page = currentPage() ?: return@addOnGlobalLayoutListener
@@ -81,24 +84,22 @@ fun ActivityMainBinding.setupMatteGlass() {
             page.findViewById<View>(R.id.fragment_fab)?.contentDescription?.toString().orEmpty()
         }
         if (add.contentDescription != text) {
-            add.set(text, org.fossify.commons.R.drawable.ic_plus_vector, GlassKey.PRIMARY)
+            add.set(text, 0, GlassKey.PRIMARY)
         }
     }
 }
 
-/** The letters at the side end above the glass too, the floating button is not needed anymore. */
-private fun View.keepScrollerAbove(space: Int) {
+/** The key below the frame does its work. */
+private fun View.hideFab() {
     findViewById<FloatingActionButton>(R.id.fragment_fab)?.isVisible = false
-    val scroller = findViewById<View>(R.id.letter_fastscroller) ?: return
-    if (scroller.paddingBottom != space) scroller.updatePadding(bottom = space)
 }
 
 fun ActivityInsertEditContactBinding.setupMatteGlass() {
-    insertEditMenu.addGlassTabs(insertEditTabsHolder)
     val sheet = insertEditContactHolder.addGlassSheet(viewPager)
     insertEditMenu.setupGlassHeader(root.context.getString(org.fossify.commons.R.string.contacts_tab), sheet)
+    insertEditMenu.addGlassTabs(insertEditTabsHolder)
     root.viewTreeObserver.addOnGlobalLayoutListener {
-        viewPager.children.forEach { it.keepScrollerAbove(sheet.height) }
+        viewPager.children.forEach { it.hideFab() }
     }
 }
 
@@ -106,7 +107,7 @@ fun ActivityGroupContactsBinding.setupMatteGlass() {
     val context = root.context
     val sheet = groupContactsHolder.addGlassSheet(groupContactsWrapper)
     val add = GlassButton(context)
-        .set(context.getString(R.string.add_contacts), org.fossify.commons.R.drawable.ic_plus_vector, GlassKey.PRIMARY)
+        .set(context.getString(R.string.add_contacts), 0, GlassKey.PRIMARY)
     add.setOnClickListener { groupContactsFab.performClick() }
     sheet.addKeyRow(add to 1f)
     groupContactsFab.beGone()
@@ -118,8 +119,7 @@ fun ConstraintLayout.applyMatteStyle(location: Int, isStarred: Boolean, hasAvata
         image = findViewById(org.fossify.commons.R.id.item_contact_image),
         name = findViewById(org.fossify.commons.R.id.item_contact_name),
         info = findViewById(org.fossify.commons.R.id.item_contact_number),
-        drawableId = if (isStarred) org.fossify.commons.R.drawable.ic_star_outline_vector else org.fossify.commons.R.drawable.ic_person_outline_vector,
-        iconColor = if (isStarred) context.getProperPrimaryColor() else context.glassColor(R.color.glass_muted),
+        isStarred = isStarred,
         hasAvatar = hasAvatar,
         endPadding = if (location == LOCATION_GROUP_CONTACTS) SIDE else SCROLLER_PADDING,
     )
@@ -129,10 +129,8 @@ fun ItemGroupBinding.applyMatteStyle(hasAvatar: Boolean) {
     val context = root.context
     root.applyGlassRow(0)
     groupHolder.setPadding(0, 0, 0, 0)
-    if (!hasAvatar) {
-        groupTmb.applyGlassRowIcon(org.fossify.commons.R.drawable.ic_people_outline_vector, context.glassColor(R.color.glass_muted))
-        groupName.setPadding(context.dp(ROW_TEXT_START - 20), 0, 0, 0)
-    }
+    groupTmb.isVisible = hasAvatar
+    if (!hasAvatar) groupName.setPadding(0, 0, 0, 0)
     groupName.typeface = context.glassFont()
     groupName.setTextColor(context.glassColor(R.color.glass_bright))
 }
@@ -180,7 +178,7 @@ private fun placeCard(icon: ImageView, vararg contents: View) {
         view.updateLayoutParams<RelativeLayout.LayoutParams> {
             removeRule(RelativeLayout.END_OF)
             // the rows inside have a small padding already
-            marginStart = context.dp(SIDE + ROW_TEXT_START) - context.resources.getDimensionPixelSize(org.fossify.commons.R.dimen.small_margin)
+            marginStart = context.dp(SIDE + ICON_TEXT_START) - context.resources.getDimensionPixelSize(org.fossify.commons.R.dimen.small_margin)
             marginEnd = 0
         }
         view.applyCardTexts(isRoot = true)

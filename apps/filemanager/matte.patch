@@ -43,70 +43,69 @@ index 2684edd7f7efd0248ee37f8737a37c092bc40558..5e66ebc478b474dd89b053f0b9d83f9f
              android:name=".activities.FavoritesActivity"
              android:configChanges="orientation"
 diff --git a/app/src/main/kotlin/org/fossify/filemanager/App.kt b/app/src/main/kotlin/org/fossify/filemanager/App.kt
-index 499db7a17b8a5ebd840ed0b6a3d7b5bde7c10a50..95c831eca130e039ce8a5c7548d7711ee0fa6044 100644
+index 499db7a17b8a5ebd840ed0b6a3d7b5bde7c10a50..317c6b261bfe949ac4f88320ffdd194987c996fb 100644
 --- a/app/src/main/kotlin/org/fossify/filemanager/App.kt
 +++ b/app/src/main/kotlin/org/fossify/filemanager/App.kt
-@@ -1,5 +1,6 @@
+@@ -1,5 +1,7 @@
  package org.fossify.filemanager
  
++import org.fossify.filemanager.helpers.setupMatteGlass
 +import org.fossify.filemanager.helpers.setupMatteStyle
  import com.github.ajalt.reprint.core.Reprint
  import org.fossify.commons.FossifyApp
  
-@@ -7,6 +8,7 @@ class App : FossifyApp() {
+@@ -7,6 +9,8 @@ class App : FossifyApp() {
      override val isAppLockFeatureAvailable = true
  
      override fun onCreate() {
 +        setupMatteStyle()
++        setupMatteGlass()
          super.onCreate()
          Reprint.initialize(this)
      }
 diff --git a/app/src/main/kotlin/org/fossify/filemanager/activities/MainActivity.kt b/app/src/main/kotlin/org/fossify/filemanager/activities/MainActivity.kt
-index 4e4d3574a9b110acd6944579e2be4f538f2196b2..c9f28fdbfe56de99f7b12e5868be79fe866a55fe 100644
+index 4e4d3574a9b110acd6944579e2be4f538f2196b2..74582b6add454460eeb00c40d78da851f74a6397 100644
 --- a/app/src/main/kotlin/org/fossify/filemanager/activities/MainActivity.kt
 +++ b/app/src/main/kotlin/org/fossify/filemanager/activities/MainActivity.kt
-@@ -1,5 +1,6 @@
+@@ -1,5 +1,8 @@
  package org.fossify.filemanager.activities
  
-+import org.fossify.filemanager.helpers.applyMatteSearchStyle
++import org.fossify.filemanager.helpers.MatteActions
++import org.fossify.filemanager.helpers.applyGlassSearchColors
++import org.fossify.filemanager.helpers.setupMatteGlass
  import android.app.Activity
  import android.content.ClipData
  import android.content.Intent
-@@ -39,7 +40,7 @@ import org.fossify.commons.extensions.onGlobalLayout
- import org.fossify.commons.extensions.onTabSelectionChanged
- import org.fossify.commons.extensions.sdCardPath
- import org.fossify.commons.extensions.toast
--import org.fossify.commons.extensions.updateBottomTabItemColors
-+import org.fossify.filemanager.helpers.updateBottomTabItemColors
- import org.fossify.commons.extensions.viewBinding
- import org.fossify.commons.helpers.LICENSE_AUTOFITTEXTVIEW
- import org.fossify.commons.helpers.LICENSE_GESTURE_VIEWS
-@@ -195,6 +196,7 @@ class MainActivity : SimpleActivity() {
-         val favorites = config.favorites
+@@ -84,6 +87,9 @@ class MainActivity : SimpleActivity() {
  
-         binding.mainMenu.requireToolbar().menu.apply {
-+            findItem(R.id.resources).isVisible = callingActivity == null
-             findItem(R.id.sort).isVisible = currentFragment is ItemsFragment
-             findItem(R.id.change_view_type).isVisible = currentFragment !is StorageFragment
+     private val binding by viewBinding(ActivityMainBinding::inflate)
  
-@@ -239,6 +241,7 @@ class MainActivity : SimpleActivity() {
-                 }
++    var matteActions: MatteActions? = null
++        private set
++
+     private var wasBackJustPressed = false
+     private var mTabsToShow = ArrayList<Int>()
  
-                 when (menuItem.itemId) {
-+                    R.id.resources -> startActivity(Intent(this@MainActivity, ResourcesActivity::class.java))
-                     R.id.go_home -> goHome()
-                     R.id.go_to_favorite -> goToFavorite()
-                     R.id.sort -> showSortingDialog()
-@@ -280,6 +283,7 @@ class MainActivity : SimpleActivity() {
+@@ -110,7 +116,8 @@ class MainActivity : SimpleActivity() {
+         storeStateVariables()
+         setupTabs()
+ 
+-        setupEdgeToEdge(padBottomImeAndSystem = listOf(binding.mainTabsHolder))
++        setupEdgeToEdge()
++        matteActions = binding.setupMatteGlass(this)
+ 
+         if (savedInstanceState == null) {
+             config.temporarilyShowHidden = false
+@@ -280,6 +287,7 @@ class MainActivity : SimpleActivity() {
  
      private fun updateMenuColors() {
          binding.mainMenu.updateColors()
-+        binding.mainMenu.applyMatteSearchStyle()
++        binding.mainMenu.applyGlassSearchColors()
      }
  
      private fun storeStateVariables() {
 diff --git a/app/src/main/kotlin/org/fossify/filemanager/adapters/DecompressItemsAdapter.kt b/app/src/main/kotlin/org/fossify/filemanager/adapters/DecompressItemsAdapter.kt
-index 4478a40e31a5bb5615b786e1bd2555e417a77fd2..0ea11126cf01dd94e4c16982b133a4a9edd9b4e6 100644
+index 4478a40e31a5bb5615b786e1bd2555e417a77fd2..a20ec84cf5e40ef9377870dbe3ffb39781c25a69 100644
 --- a/app/src/main/kotlin/org/fossify/filemanager/adapters/DecompressItemsAdapter.kt
 +++ b/app/src/main/kotlin/org/fossify/filemanager/adapters/DecompressItemsAdapter.kt
 @@ -1,5 +1,6 @@
@@ -116,63 +115,81 @@ index 4478a40e31a5bb5615b786e1bd2555e417a77fd2..0ea11126cf01dd94e4c16982b133a4a9
  import android.content.pm.PackageManager
  import android.graphics.drawable.Drawable
  import android.util.TypedValue
-@@ -68,6 +69,7 @@ class DecompressItemsAdapter(activity: SimpleActivity, var listItems: MutableLis
+@@ -66,8 +67,9 @@ class DecompressItemsAdapter(activity: SimpleActivity, var listItems: MutableLis
+ 
+     override fun onBindViewHolder(holder: MyRecyclerViewAdapter.ViewHolder, position: Int) {
          val fileDirItem = listItems[position]
-         holder.bindView(fileDirItem, true, false) { itemView, layoutPosition ->
+-        holder.bindView(fileDirItem, true, false) { itemView, layoutPosition ->
++        holder.bindView(fileDirItem, true, false) { itemView, _ ->
              setupView(itemView, fileDirItem)
-+            ItemDecompressionListFileDirBinding.bind(itemView).applyMatteStyle(layoutPosition, listItems.size)
++            ItemDecompressionListFileDirBinding.bind(itemView).applyMatteStyle(fileDirItem)
          }
          bindViewHolder(holder)
      }
 diff --git a/app/src/main/kotlin/org/fossify/filemanager/adapters/ItemsAdapter.kt b/app/src/main/kotlin/org/fossify/filemanager/adapters/ItemsAdapter.kt
-index 90b471f4b90fadb2c15b719caa2091b78c7d6a7c..abc5c6acfc5ebd789cb69a5c0159d6bafe47869a 100644
+index 90b471f4b90fadb2c15b719caa2091b78c7d6a7c..8ae0c2c91c0e9d076127c4cfaf0f6cd84a482a65 100644
 --- a/app/src/main/kotlin/org/fossify/filemanager/adapters/ItemsAdapter.kt
 +++ b/app/src/main/kotlin/org/fossify/filemanager/adapters/ItemsAdapter.kt
-@@ -1,5 +1,8 @@
+@@ -1,5 +1,7 @@
  package org.fossify.filemanager.adapters
  
 +import org.fossify.filemanager.helpers.applyMatteFileRow
-+import org.fossify.filemanager.helpers.getMatteListLabel
-+import org.fossify.filemanager.helpers.refreshFramesOnRemoval
++import org.fossify.filemanager.helpers.refreshCheckBoxes
  import android.annotation.SuppressLint
  import android.content.Intent
  import android.content.pm.PackageManager
-@@ -152,6 +155,7 @@ class ItemsAdapter(
+@@ -89,6 +91,7 @@ import org.fossify.commons.models.FileDirItem
+ import org.fossify.commons.models.RadioItem
+ import org.fossify.commons.views.MyRecyclerView
+ import org.fossify.filemanager.R
++import org.fossify.filemanager.activities.MainActivity
+ import org.fossify.filemanager.activities.SimpleActivity
+ import org.fossify.filemanager.activities.SplashActivity
+ import org.fossify.filemanager.databinding.ItemDirGridBinding
+@@ -183,6 +186,7 @@ class ItemsAdapter(
+ 
+             checkHideBtnVisibility(this)
+         }
++        (activity as? MainActivity)?.matteActions?.prepare(menu, getSelectedFileDirItems())
      }
-     private val isListViewType = viewType == VIEW_TYPE_LIST
-     private var displayFilenamesInGrid = config.displayFilenames
-+    private val frameLabel = activity.getMatteListLabel(listItems, canHaveIndividualViewType)
  
-     companion object {
-         private const val TYPE_FILE = 1
-@@ -162,6 +166,7 @@ class ItemsAdapter(
+     override fun actionItemPressed(id: Int) {
+@@ -230,10 +234,14 @@ class ItemsAdapter(
+     override fun onActionModeCreated() {
+         swipeRefreshLayout?.isRefreshing = false
+         swipeRefreshLayout?.isEnabled = false
++        refreshCheckBoxes(recyclerView)
++        (activity as? MainActivity)?.matteActions?.show { actionItemPressed(it) }
+     }
  
-     init {
-         setupDragListener(true)
-+        refreshFramesOnRemoval(recyclerView)
-         initDrawables()
-         updateFontSizes()
-         dateFormat = config.dateFormat
-@@ -264,6 +269,9 @@ class ItemsAdapter(
+     override fun onActionModeDestroyed() {
+         swipeRefreshLayout?.isEnabled = config.enablePullToRefresh
++        refreshCheckBoxes(recyclerView)
++        (activity as? MainActivity)?.matteActions?.hide()
+     }
+ 
+     override fun getItemViewType(position: Int): Int {
+@@ -264,6 +272,9 @@ class ItemsAdapter(
                  binding = Binding.getByItemViewType(viewType, isListViewType).bind(itemView),
                  listItem = fileDirItem
              )
-+            if (isListViewType) {
-+                itemView.applyMatteFileRow(frameLabel, textToHighlight.isNotEmpty(), layoutPosition, listItems.size)
++            if (isListViewType || fileDirItem.isSectionTitle) {
++                itemView.applyMatteFileRow(fileDirItem, actModeCallback.isSelectable, selectedKeys.contains(fileDirItem.path.hashCode()))
 +            }
          }
          bindViewHolder(holder)
      }
-@@ -1028,6 +1036,7 @@ class ItemsAdapter(
-         val isSelected = selectedKeys.contains(listItem.path.hashCode())
-         binding.apply {
-             if (listItem.isSectionTitle) {
-+                root.setupViewBackground(activity)
-                 itemIcon?.setImageDrawable(folderDrawable)
-                 itemSection?.text =
-                     if (textToHighlight.isEmpty()) {
+@@ -1097,7 +1108,7 @@ class ItemsAdapter(
+                         .transform(CenterCrop(), RoundedCorners(10))
+ 
+                     val itemToLoad = getImagePathToLoad(listItem.path)
+-                    if (!activity.isDestroyed && itemIcon != null) {
++                    if (!activity.isDestroyed && itemIcon != null && !isListViewType) {
+                         Glide.with(activity)
+                             .load(itemToLoad)
+                             .transition(DrawableTransitionOptions.withCrossFade())
 diff --git a/app/src/main/kotlin/org/fossify/filemanager/adapters/ManageFavoritesAdapter.kt b/app/src/main/kotlin/org/fossify/filemanager/adapters/ManageFavoritesAdapter.kt
-index c8d38484864af2b930fcd97ada902934185d37f1..3d85eb6ff6a5f325fa211a62a534460fbbf540ac 100644
+index c8d38484864af2b930fcd97ada902934185d37f1..346a6d320a148a81c27540956fbe7943ddf27412 100644
 --- a/app/src/main/kotlin/org/fossify/filemanager/adapters/ManageFavoritesAdapter.kt
 +++ b/app/src/main/kotlin/org/fossify/filemanager/adapters/ManageFavoritesAdapter.kt
 @@ -1,5 +1,6 @@
@@ -182,26 +199,31 @@ index c8d38484864af2b930fcd97ada902934185d37f1..3d85eb6ff6a5f325fa211a62a534460f
  import android.view.*
  import androidx.appcompat.widget.PopupMenu
  import org.fossify.commons.activities.BaseSimpleActivity
-@@ -54,6 +55,7 @@ class ManageFavoritesAdapter(
+@@ -52,8 +53,9 @@ class ManageFavoritesAdapter(
+ 
+     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
          val favorite = favorites[position]
-         holder.bindView(favorite, true, true) { itemView, layoutPosition ->
+-        holder.bindView(favorite, true, true) { itemView, layoutPosition ->
++        holder.bindView(favorite, true, true) { itemView, _ ->
              setupView(itemView, favorite, selectedKeys.contains(favorite.hashCode()))
-+            ItemManageFavoriteBinding.bind(itemView).applyMatteStyle(layoutPosition, favorites.size)
++            ItemManageFavoriteBinding.bind(itemView).applyMatteStyle()
          }
          bindViewHolder(holder)
      }
 diff --git a/app/src/main/kotlin/org/fossify/filemanager/fragments/StorageFragment.kt b/app/src/main/kotlin/org/fossify/filemanager/fragments/StorageFragment.kt
-index f8a8bf934552402ad3e22d1814774cfa983ba356..6b7c0a7b0db4e0e980a01e79d65f1b3b843e397f 100644
+index f8a8bf934552402ad3e22d1814774cfa983ba356..a211a72d54c2ab7a0a457ef528e779b3a51a5217 100644
 --- a/app/src/main/kotlin/org/fossify/filemanager/fragments/StorageFragment.kt
 +++ b/app/src/main/kotlin/org/fossify/filemanager/fragments/StorageFragment.kt
-@@ -1,5 +1,6 @@
+@@ -1,5 +1,8 @@
  package org.fossify.filemanager.fragments
  
++import org.fossify.filemanager.helpers.GlassWallpaper
++import org.fossify.filemanager.helpers.hasGlass
 +import org.fossify.filemanager.helpers.applyMatteStyle
  import android.annotation.SuppressLint
  import android.app.Activity
  import android.app.usage.StorageStatsManager
-@@ -178,6 +179,7 @@ class StorageFragment(
+@@ -178,13 +181,14 @@ class StorageFragment(
  
                  othersProgressbar.setIndicatorColor(pinkColor)
                  othersProgressbar.trackColor = pinkColor.adjustAlpha(LOWER_ALPHA)
@@ -209,36 +231,14 @@ index f8a8bf934552402ad3e22d1814774cfa983ba356..6b7c0a7b0db4e0e980a01e79d65f1b3b
  
                  expandButton.applyColorFilter(context.getProperPrimaryColor())
              }
-diff --git a/app/src/main/res/layout/items_fragment.xml b/app/src/main/res/layout/items_fragment.xml
-index 312d24ccf1b9bf714622a691c04b5818156b0999..194819ed3be09283db691945d5cd1ee83abe1884 100644
---- a/app/src/main/res/layout/items_fragment.xml
-+++ b/app/src/main/res/layout/items_fragment.xml
-@@ -99,7 +99,8 @@
-             android:layout_height="wrap_content"
-             android:layout_gravity="bottom|end"
-             android:layout_margin="@dimen/activity_margin"
--            android:src="@drawable/ic_plus_vector" />
-+            android:src="@drawable/ic_plus_vector"
-+            app:shapeAppearanceOverlay="@style/MatteFabShape" />
+         }
  
-     </androidx.coordinatorlayout.widget.CoordinatorLayout>
- </org.fossify.filemanager.fragments.ItemsFragment>
-diff --git a/app/src/main/res/menu/menu.xml b/app/src/main/res/menu/menu.xml
-index fbe71671523373000b6d7705d3b7f7f1101303b1..1fd207891328400dd2f80b262559df5c1bfc93e8 100644
---- a/app/src/main/res/menu/menu.xml
-+++ b/app/src/main/res/menu/menu.xml
-@@ -3,6 +3,11 @@
-     xmlns:app="http://schemas.android.com/apk/res-auto"
-     xmlns:tools="http://schemas.android.com/tools"
-     tools:ignore="AppCompatResource">
-+    <item
-+        android:id="@+id/resources"
-+        android:icon="@drawable/ic_matte_resources"
-+        android:title="@string/matte_resources"
-+        app:showAsAction="always" />
-     <item
-         android:id="@+id/go_home"
-         android:icon="@drawable/ic_home_vector"
+         binding.apply {
+-            searchHolder.setBackgroundColor(context.getProperBackgroundColor())
++            if (context.hasGlass()) searchHolder.background = GlassWallpaper(context, searchHolder) else searchHolder.setBackgroundColor(context.getProperBackgroundColor())
+             progressBar.setIndicatorColor(properPrimaryColor)
+             progressBar.trackColor = properPrimaryColor.adjustAlpha(LOWER_ALPHA)
+         }
 diff --git a/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml b/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
 index c78bee3b5389a6288c92bbb3c835771012efc2b3..5b101d0132444d6a4a03a33776eef2a1a0157ec7 100644
 --- a/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml

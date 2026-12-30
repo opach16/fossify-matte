@@ -30,6 +30,7 @@ import org.fossify.commons.views.MySearchMenu
 import org.fossify.messages.R
 import org.fossify.messages.adapters.BaseConversationsAdapter
 import org.fossify.messages.databinding.ActivityMainBinding
+import org.fossify.messages.databinding.ActivityThreadBinding
 import org.fossify.messages.databinding.ItemConversationBinding
 import org.fossify.messages.databinding.ItemMessageBinding
 import org.fossify.messages.databinding.ItemSearchResultBinding
@@ -45,10 +46,14 @@ import java.time.ZoneId
  * The matte black look of this fork. Everything lives here, so that the upstream files
  * only need one-line calls and stay easy to rebase.
  */
-private const val SIDE = 18
 private const val ROW_HEIGHT = 60
 private const val MESSAGE_PADDING = 8
-private const val HEADER_HEIGHT = 22
+private const val MESSAGE_SIDE = 11
+private const val MESSAGE_GAP = 4
+private const val MESSAGE_FREE_SIDE = 48
+private const val MESSAGE_MIN_WIDTH = 34
+private const val MESSAGE_RADIUS = 9f
+private const val LINE_HEIGHT = 20
 private const val NAME_SIZE = 14f
 private const val TIME_SIZE = 12f
 private const val SEND_WIDTH = 60
@@ -100,28 +105,43 @@ private fun Message.getFrameLabel(context: Context): String {
     }
 }
 
-/** A message is a row with the name and the time above the text, without any bubbles. */
+/** Every message has its own frame, the ones sent from this phone are orange and at the end. */
 fun ItemMessageBinding.applyMatteStyle(message: Message, part: FramePart, screenWidth: Int) {
     val context = root.context
     val primaryColor = context.getProperPrimaryColor()
-    val side = context.dp(SIDE)
+    val side = context.dp(MESSAGE_SIDE)
+    val isSent = !message.isReceivedMessage()
+    // the name is needed in groups only
+    val hasName = !isSent && part.isFirst && message.participants.size > 1
     threadMessageSenderPhoto.beGone()
-    threadMessageHolder.setPadding(side, 0, side, 0)
+    threadMessageHolder.setPadding(side, context.dp(MESSAGE_GAP), side, context.dp(MESSAGE_GAP))
     threadMessageWrapper.apply {
-        background = if (part.isFirst) MessageHeader(context, part) else null
-        setPadding(0, context.dp(if (part.isFirst) MESSAGE_PADDING + HEADER_HEIGHT else 0), 0, context.dp(if (part.isLast) MESSAGE_PADDING else 0))
+        val padding = context.dp(MESSAGE_PADDING)
+        background = MessageFrame(context, part, hasName)
+        setPadding(context.dp(12), padding + if (hasName) context.dp(LINE_HEIGHT) else 0, context.dp(12), padding + context.dp(LINE_HEIGHT))
         updateLayoutParams<ConstraintLayout.LayoutParams> {
-            width = 0
+            width = ConstraintLayout.LayoutParams.WRAP_CONTENT
+            constrainedWidth = true
+            matchConstraintDefaultWidth = ConstraintLayout.LayoutParams.MATCH_CONSTRAINT_WRAP
             matchConstraintPercentWidth = 1f
+            matchConstraintMinWidth = 0
             startToStart = ConstraintLayout.LayoutParams.PARENT_ID
             endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
+            horizontalBias = if (isSent) 1f else 0f
+            marginStart = if (isSent) context.dp(MESSAGE_FREE_SIDE) else 0
+            marginEnd = if (isSent) 0 else context.dp(MESSAGE_FREE_SIDE)
         }
+    }
+    val hasAttachments = message.attachment?.attachments?.isNotEmpty() == true
+    threadMessageAttachmentsHolder.updateLayoutParams<ViewGroup.LayoutParams> {
+        width = if (hasAttachments) ViewGroup.LayoutParams.MATCH_PARENT else 0
     }
 
     threadMessageBody.apply {
         background = null
         setPadding(0, 0, 0, 0)
-        maxWidth = screenWidth - 2 * side
+        minWidth = context.dp(MESSAGE_MIN_WIDTH)
+        maxWidth = screenWidth
         updateLayoutParams<RelativeLayout.LayoutParams> {
             removeRule(RelativeLayout.ALIGN_PARENT_END)
         }
@@ -131,26 +151,36 @@ fun ItemMessageBinding.applyMatteStyle(message: Message, part: FramePart, screen
     }
 }
 
-private class MessageHeader(private val context: Context, private val part: FramePart) : Drawable() {
+private class MessageFrame(private val context: Context, private val part: FramePart, private val hasName: Boolean) : Drawable() {
     private val metrics = context.resources.displayMetrics
-    private val namePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = context.glassFont(isBold = true)
-        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, NAME_SIZE, metrics)
-        color = if (part.isActive) context.getProperPrimaryColor() else context.glassColor(R.color.glass_bright)
+    private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = context.dp(1).toFloat()
+        color = if (part.isActive) context.getProperPrimaryColor() else context.getColor(R.color.glass_line)
     }
-    private val timePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = context.glassFont()
-        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, TIME_SIZE, metrics)
-        color = context.glassColor(R.color.glass_muted)
-    }
+    private val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG)
 
     override fun draw(canvas: Canvas) {
-        val baseline = bounds.top + context.dp(MESSAGE_PADDING) - namePaint.ascent()
-        val timeWidth = timePaint.measureText(part.endText)
-        val gap = context.dp(8)
-        val name = TextUtils.ellipsize(part.label, TextPaint(namePaint), bounds.width() - timeWidth - gap, TextUtils.TruncateAt.END).toString()
-        canvas.drawText(name, bounds.left.toFloat(), baseline, namePaint)
-        canvas.drawText(part.endText, bounds.left + namePaint.measureText(name) + gap, baseline, timePaint)
+        val half = linePaint.strokeWidth / 2
+        val radius = MESSAGE_RADIUS * metrics.density
+        canvas.drawRoundRect(bounds.left + half, bounds.top + half, bounds.right - half, bounds.bottom - half, radius, radius, linePaint)
+        val start = bounds.left + context.dp(12).toFloat()
+        val width = bounds.width() - 2f * context.dp(12)
+        if (hasName) {
+            textPaint.set(NAME_SIZE, context.getProperPrimaryColor(), isBold = true)
+            canvas.drawText(part.label, bounds.top + context.dp(MESSAGE_PADDING) - textPaint.ascent(), start, width)
+        }
+        textPaint.set(TIME_SIZE, context.glassColor(R.color.glass_muted), isBold = false)
+        canvas.drawText(part.endText, bounds.bottom - context.dp(MESSAGE_PADDING) - textPaint.descent(), start, width)
+    }
+
+    private fun Canvas.drawText(text: String, baseline: Float, start: Float, width: Float) =
+        drawText(TextUtils.ellipsize(text, textPaint, width, TextUtils.TruncateAt.END).toString(), start, baseline, textPaint)
+
+    private fun TextPaint.set(size: Float, newColor: Int, isBold: Boolean) {
+        typeface = context.glassFont(isBold)
+        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size, metrics)
+        color = newColor
     }
 
     override fun setAlpha(alpha: Int) {}
@@ -165,14 +195,8 @@ fun ItemConversationBinding.applyMatteStyle(conversation: Conversation) {
     val context = root.context
     val isUnread = !conversation.read
     root.applyGlassRow(ROW_HEIGHT)
-    val iconId = if (conversation.isGroupConversation) {
-        org.fossify.commons.R.drawable.ic_people_outline_vector
-    } else {
-        org.fossify.commons.R.drawable.ic_person_outline_vector
-    }
-    root.glassIcon(iconId, if (isUnread) context.getProperPrimaryColor() else context.glassColor(R.color.glass_muted))
     conversationImage.beGone()
-    conversationAddress.updateLayoutParams<ViewGroup.MarginLayoutParams> { marginStart = context.dp(ROW_TEXT_START) }
+    conversationAddress.updateLayoutParams<ViewGroup.MarginLayoutParams> { marginStart = 0 }
     conversationAddress.setTextColor(context.glassColor(R.color.glass_bright))
     conversationBodyShort.alpha = 1f
     conversationBodyShort.setTextColor(context.glassColor(if (isUnread) R.color.glass_text else R.color.glass_muted))
@@ -182,12 +206,12 @@ fun ItemConversationBinding.applyMatteStyle(conversation: Conversation) {
     unreadCountBadge.beVisibleIf(isUnread && conversation.unreadCount > 1)
 }
 
-/** The filters go to the title, the search and new messages to the glass. */
+/** The filters go to the top, the search and new messages below the frame. */
 fun ActivityMainBinding.setupMatteGlass() {
     val context = root.context
     val sheet = mainCoordinator.addGlassSheet(mainNestedScrollview)
     val header = mainMenu.setupGlassHeader(context.getString(R.string.messages), sheet)
-    val add = GlassButton(context).set(context.getString(R.string.matte_new_message), org.fossify.commons.R.drawable.ic_plus_vector, GlassKey.PRIMARY)
+    val add = GlassButton(context).set(context.getString(R.string.matte_new_message), 0, GlassKey.PRIMARY)
     add.setOnClickListener { mainMenu.requireToolbar().menu.performIdentifierAction(R.id.new_message, 0) }
     sheet.addKeyRow(add to 1f)
 
@@ -208,16 +232,16 @@ fun ActivityMainBinding.setupMatteGlass() {
             }
         }
     }
-    mainMenu.addView(filters)
+    mainMenu.addGlassFilters(filters)
     root.viewTreeObserver.addOnGlobalLayoutListener {
         conversationsFab.isVisible = false
-        filters.getChildAt(ARCHIVE).isVisible = context.config.isArchiveAvailable
+        filters.tab(ARCHIVE).isVisible = context.config.isArchiveAvailable
         val unread = adapter()?.unreadConversationsCount ?: 0
         header.setSubtitle(if (unread == 0) "" else context.resources.getQuantityString(R.plurals.matte_unread_count, unread, unread))
     }
 }
 
-/** The results cover the conversations, so they need the wallpaper too. */
+/** The results cover the conversations, so they need a background too. */
 fun ActivityMainBinding.applyMatteSearchBackground() {
     val context = root.context
     searchHolder.background = if (context.hasGlass()) {
@@ -230,10 +254,9 @@ fun ActivityMainBinding.applyMatteSearchBackground() {
 fun ItemSearchResultBinding.applyMatteStyle() {
     val context = root.context
     root.applyGlassRow(ROW_HEIGHT)
-    root.glassIcon(org.fossify.commons.R.drawable.ic_person_outline_vector, context.glassColor(R.color.glass_muted))
     searchResultImage.beGone()
     arrayOf(searchResultTitle, searchResultSnippet).forEach {
-        it.updateLayoutParams<ViewGroup.MarginLayoutParams> { marginStart = context.dp(ROW_TEXT_START) }
+        it.updateLayoutParams<ViewGroup.MarginLayoutParams> { marginStart = 0 }
     }
 }
 
@@ -270,11 +293,35 @@ fun MySearchMenu.applyMatteStyle() {
     requireToolbar().menu.findItem(R.id.new_message)?.isVisible = false
 }
 
-/** The text field and an orange key next to it. */
+/** The messages are in a frame, the name and the number of a person are in the toolbar. */
+fun ActivityThreadBinding.applyMatteStyle() {
+    if (threadMessagesFastscroller.parent != threadHolder) return
+    val frame = GlassFrame(root.context)
+    val params = threadMessagesFastscroller.layoutParams as ConstraintLayout.LayoutParams
+    params.bottomMargin = root.context.dp(MESSAGE_GAP)
+    params.goneBottomMargin = params.bottomMargin
+    // the divider below the toolbar, it has no id
+    threadHolder.getChildAt(0).beGone()
+    val index = threadHolder.indexOfChild(threadMessagesFastscroller)
+    threadHolder.removeView(threadMessagesFastscroller)
+    frame.setContent(threadMessagesFastscroller)
+    // the other views are aligned to this id
+    frame.id = R.id.matte_thread
+    threadHolder.addView(frame, index, params)
+    arrayOf(scrollToBottomFab, shortCodeHolder.root).forEach { view ->
+        view.updateLayoutParams<ConstraintLayout.LayoutParams> {
+            if (topToBottom == R.id.thread_messages_fastscroller) topToBottom = frame.id
+            if (bottomToBottom == R.id.thread_messages_fastscroller) bottomToBottom = frame.id
+            if (endToEnd == R.id.thread_messages_fastscroller) endToEnd = frame.id
+        }
+    }
+}
+
+/** The text field and a key next to it. */
 fun LayoutThreadSendMessageHolderBinding.applyMatteStyle() {
     val context = root.context
     root.background = null
-    val gap = context.dp(5)
+    val gap = context.dp(8)
     messageFieldBackground.background = context.glassKeyBackground(GlassKey.NORMAL)
     messageFieldBackground.updateLayoutParams<ConstraintLayout.LayoutParams> {
         endToEnd = ConstraintLayout.LayoutParams.UNSET
@@ -289,7 +336,7 @@ fun LayoutThreadSendMessageHolderBinding.applyMatteStyle() {
     }
     // the type and the icon of the button change later
     root.viewTreeObserver.addOnGlobalLayoutListener {
-        val color = context.getColor(R.color.glass_on_accent)
+        val color = context.getProperPrimaryColor()
         if (threadSendMessage.currentTextColor != color) threadSendMessage.setTextColor(color)
         threadSendMessage.compoundDrawables.forEach { it?.applyColorFilter(color) }
     }
