@@ -3,8 +3,8 @@
 <resources>
     <color name="glass_text">#BEBEBE</color>
     <color name="glass_bright">#EAEAEA</color>
-    <color name="glass_muted">#8A8A8D</color>
-    <color name="glass_red">#D35F5F</color>
+    <color name="glass_muted">#929295</color>
+    <color name="glass_red">#E06C6C</color>
     <color name="glass_end">#B91C1C</color>
     <color name="glass_on_accent">#121212</color>
     <color name="glass_line">#515151</color>

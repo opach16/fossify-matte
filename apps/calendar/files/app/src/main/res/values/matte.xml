@@ -17,4 +17,7 @@
         <item name="colorAccent">@color/matte_accent</item>
     </style>
     <string name="matte_events">Events</string>
+    <string name="matte_new">New</string>
+    <string name="matte_share">Share</string>
+    <string name="matte_delete">Delete</string>
 </resources>

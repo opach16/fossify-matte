@@ -4,7 +4,7 @@
     <item name="matte_label" type="id" />
     <string name="matte_search_hint">Search files</string>
     <string name="matte_storage">Storage</string>
-    <string name="matte_free">%1$s, %2$s free</string>
+    <string name="matte_free">%s free</string>
     <string name="matte_name">Name</string>
     <string name="matte_new">New</string>
     <string name="matte_other_storage">Other storage…</string>
@@ -29,8 +29,5 @@
         <item name="colorPrimaryDark">@color/matte_accent</item>
         <item name="colorAccent">@color/matte_accent</item>
     </style>
-    <plurals name="matte_selected">
-        <item quantity="one">%d selected</item>
-        <item quantity="other">%d selected</item>
-    </plurals>
+    <string name="matte_remove">Remove</string>
 </resources>

@@ -2,8 +2,6 @@ package org.fossify.phone.helpers
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.content.res.ColorStateList
-import android.graphics.drawable.Drawable
 import android.provider.CallLog.Calls
 import android.telephony.TelephonyManager
 import android.text.SpannableStringBuilder
@@ -13,6 +11,8 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.Gravity
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.RelativeLayout
@@ -24,7 +24,6 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.children
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
-import androidx.recyclerview.widget.RecyclerView
 import org.fossify.commons.extensions.applyColorFilter
 import org.fossify.commons.extensions.beGone
 import org.fossify.commons.extensions.formatTime
@@ -37,7 +36,6 @@ import org.fossify.commons.helpers.KeypadHelper
 import org.fossify.commons.models.contacts.Contact
 import org.fossify.phone.R
 import org.fossify.phone.activities.SimpleActivity
-import org.fossify.phone.adapters.RecentCallsAdapter
 import org.fossify.phone.databinding.ActivityCallBinding
 import org.fossify.phone.databinding.ActivityDialpadBinding
 import org.fossify.phone.databinding.ActivityMainBinding
@@ -56,15 +54,16 @@ import org.fossify.phone.models.RecentCall
  */
 private const val SIDE = 13
 private const val SCROLLER_PADDING = 36
-private const val ROW_HEIGHT = 60
-private const val CONTACT_HEIGHT = 48
 private const val TIME_WIDTH = 96
 private const val DIGIT_SIZE = 20f
 private const val LETTERS_SIZE = 10f
 private const val NUMBER_SIZE = 26f
 private const val CALLER_SIZE = 24f
 private const val CALLER_INFO_SIZE = 16f
-private const val ERASE_WEIGHT = 0.42f
+private const val ERASE_WEIGHT = 0.5f
+private const val SCROLLER_WIDTH = 32
+private const val THUMB_WIDTH = 56
+private const val VERBS_SIDE = 4
 private const val WEEK_DAYS = 6
 private const val SECRET_CODE_LENGTH = 8
 private const val CLEAR_DELAY = 1000L
@@ -76,7 +75,7 @@ private val groupedRegex = " \\(\\d+\\)$".toRegex()
 
 // ---------------------------------------------------------------- main screen
 
-/** The tabs go to the top, the search and the number keys below the frame. The keys open with a tap. */
+/** The tabs are in the line of the frame, the search and the number keys below it. The keys open with a tap. */
 fun ActivityMainBinding.setupMatteGlass(activity: SimpleActivity) {
     val context = root.context
     viewPager.updateLayoutParams<ConstraintLayout.LayoutParams> {
@@ -87,6 +86,12 @@ fun ActivityMainBinding.setupMatteGlass(activity: SimpleActivity) {
     val header = mainMenu.setupGlassHeader(context.getString(R.string.matte_phone), sheet)
     mainMenu.addGlassTabs(mainTabsHolder)
     val field = mainMenu.binding.topToolbarSearch
+    root.viewTreeObserver.addOnGlobalLayoutListener {
+        viewPager.children.forEach {
+            it.raiseGlassLink(R.id.fragment_placeholder_2)
+            it.raiseGlassLink(R.id.recents_placeholder_2)
+        }
+    }
 
     fun number() = field.text.toString().trim().takeIf { it.isNotEmpty() && dialableRegex.matches(it) }
 
@@ -116,32 +121,31 @@ fun ActivityMainBinding.setupMatteGlass(activity: SimpleActivity) {
         }
     }
 
-    val addNumber = ImageView(context).apply {
-        setImageResource(org.fossify.commons.R.drawable.ic_add_person_vector)
-        imageTintList = ColorStateList.valueOf(context.glassColor(R.color.glass_text))
-        contentDescription = context.getString(org.fossify.commons.R.string.add_number_to_contact)
-        scaleType = ImageView.ScaleType.CENTER_INSIDE
-        setPadding(context.dp(12), context.dp(12), context.dp(12), context.dp(12))
-        setOnClickListener { number()?.let(activity::startAddContactIntent) }
-        isVisible = false
+    val addNumber = context.glassWord(context.getString(R.string.matte_add), context.getProperPrimaryColor()) {
+        number()?.let(activity::startAddContactIntent)
     }
-    header.searchRow.addView(addNumber, LinearLayout.LayoutParams(context.dp(48), context.dp(48)))
+    addNumber.contentDescription = context.getString(org.fossify.commons.R.string.add_number_to_contact)
+    addNumber.isVisible = false
+    // before the word that ends the search
+    header.searchRow.addView(
+        addNumber, header.searchRow.childCount - 1, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT)
+    )
 
     val keypad = DialpadBinding.inflate(LayoutInflater.from(context), sheet, false)
     keypad.applyMatteKeys()
     if (context.config.hideDialpadNumbers) keypad.hideNumbers()
     keypad.setupKeys(activity, { field.text.toString() }, ::type)
+    keypad.root.setPadding(keypad.root.paddingLeft, context.dp(3), keypad.root.paddingRight, 0)
     sheet.addView(keypad.root)
 
-    val call = GlassButton(context).set(context.getString(R.string.matte_dial), org.fossify.commons.R.drawable.ic_phone_vector, GlassKey.FILLED)
+    val call = GlassButton(context).set(context.getString(R.string.matte_dial), 0, GlassKey.FILLED)
     call.setOnClickListener { call(forceSimSelector = false) }
     call.setOnLongClickListener {
         val hasChoice = activity.areMultipleSIMsAvailable() && number() != null
         if (hasChoice) call(forceSimSelector = true)
         hasChoice
     }
-    val erase = GlassButton(context)
-        .set(context.getString(R.string.matte_erase), org.fossify.commons.R.drawable.ic_clear_outline_vector, GlassKey.NORMAL, showText = false)
+    val erase = GlassButton(context).set(context.getString(R.string.matte_erase), 0, GlassKey.NORMAL)
     erase.setOnClickListener { type(field.text.toString().dropLast(1)) }
     erase.setOnLongClickListener { type(""); true }
     var isKeypadOpen = false
@@ -153,37 +157,46 @@ fun ActivityMainBinding.setupMatteGlass(activity: SimpleActivity) {
             root.requestLayout()
         }
     }
-    val hide = GlassButton(context)
-        .set(context.getString(R.string.matte_hide_keys), org.fossify.commons.R.drawable.ic_dialpad_vector, GlassKey.ON, showText = false)
+    val hide = GlassButton(context).set(context.getString(R.string.matte_hide_keys), 0, GlassKey.NORMAL)
     hide.setOnClickListener { close.handleOnBackPressed() }
     val callRow = sheet.addKeyRow(hide to ERASE_WEIGHT, call to 1f, erase to ERASE_WEIGHT)
-    val open = GlassButton(context).set(context.getString(R.string.matte_keypad), 0, GlassKey.PRIMARY)
-    open.id = R.id.matte_keypad
-    open.setOnClickListener {
+    val open = header.addSearchAction(context.getString(R.string.matte_keypad)) {
         isKeypadOpen = true
         activity.hideKeyboard()
         activity.onBackPressedDispatcher.addCallback(close)
         root.requestLayout()
     }
-    val openRow = sheet.addKeyRow(open to 1f)
+    open.id = R.id.matte_keypad
+
+    var isSelecting = false
+    val message = GlassVerb(R.id.cab_send_sms, context.getString(R.string.matte_message), GlassKey.PRIMARY)
+    val delete = GlassVerb(R.id.cab_delete, context.getString(R.string.matte_delete), GlassKey.DELETE)
+    val remove = GlassVerb(R.id.cab_remove, context.getString(R.string.matte_delete), GlassKey.DELETE)
+    val details = GlassVerb(R.id.cab_view_details, context.getString(R.string.matte_details))
+    val add = GlassVerb(R.id.cab_add_number, context.getString(R.string.matte_add))
+    val verbs = GlassVerbs(context)
+    sheet.addView(verbs, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+        setMargins(context.dp(VERBS_SIDE), 0, context.dp(VERBS_SIDE), 0)
+    })
+    activity.setupGlassSelection(sheet.frame, verbs, listOf(listOf(message), listOf(details, add), listOf(delete, remove))) { isShown ->
+        isSelecting = isShown
+        header.searchRow.isVisible = !isShown
+        root.requestLayout()
+    }
 
     root.viewTreeObserver.addOnGlobalLayoutListener {
         mainDialpadButton.isVisible = false
         val isTyping = ViewCompat.getRootWindowInsets(root)?.isVisible(WindowInsetsCompat.Type.ime()) == true
         val hasNumber = number() != null
-        val hasKeys = isKeypadOpen && !isTyping
+        val hasKeys = isKeypadOpen && !isTyping && !isSelecting
         keypad.root.isVisible = hasKeys
-        callRow.isVisible = hasKeys || hasNumber
+        callRow.isVisible = hasKeys || hasNumber && !isSelecting
         hide.isVisible = hasKeys
-        openRow.isVisible = !callRow.isVisible
+        open.isVisible = !isKeypadOpen
         addNumber.isVisible = hasNumber
         val canCall = hasNumber || field.text.isNullOrEmpty()
         call.isEnabled = canCall
         call.alpha = if (canCall) 1f else DISABLED_ALPHA
-        val calls = (viewPager.findViewById<RecyclerView>(R.id.recents_list)?.adapter as? RecentCallsAdapter)?.currentList.orEmpty()
-        val missed = calls.filterIsInstance<RecentCall>().filter { it.type == Calls.MISSED_TYPE && isToday(it.dayCode) }
-            .sumOf { it.groupedCalls?.size ?: 1 }
-        header.setSubtitle(if (missed == 0) "" else context.resources.getQuantityString(R.plurals.matte_missed_today, missed, missed))
     }
 }
 
@@ -319,30 +332,41 @@ private fun SimpleActivity.sendSecretCode(text: String): Boolean {
 fun ActivityDialpadBinding.applyMatteStyle() {
     val context = root.context
     val parent = ConstraintLayout.LayoutParams.PARENT_ID
-    val unset = ConstraintLayout.LayoutParams.UNSET
     arrayOf(dialpadInput, dialpadClearChar, dialpadWrapper.root, dialpadCallButton).forEach { (it.parent as ViewGroup).removeView(it) }
-    arrayOf(dialpadList, letterFastscroller, letterFastscrollerThumb).forEach {
-        it.updateLayoutParams<ConstraintLayout.LayoutParams> {
-            bottomToTop = unset
-            bottomToBottom = parent
-            topToTop = parent
-        }
+    // the letters belong to the frame too
+    val list = FrameLayout(context)
+    val index = dialpadHolder.indexOfChild(dialpadList)
+    val fullSize = ViewGroup.LayoutParams.MATCH_PARENT
+    listOf(dialpadList to fullSize, letterFastscroller to context.dp(SCROLLER_WIDTH), letterFastscrollerThumb to context.dp(THUMB_WIDTH)).forEach { (view, width) ->
+        dialpadHolder.removeView(view)
+        list.addView(view, FrameLayout.LayoutParams(width, fullSize, Gravity.END).apply {
+            if (view == letterFastscrollerThumb) marginEnd = context.dp(SCROLLER_WIDTH)
+        })
     }
+    dialpadHolder.addView(list, index, ConstraintLayout.LayoutParams(0, 0).apply {
+        startToStart = parent
+        endToEnd = parent
+        topToTop = parent
+        bottomToBottom = parent
+    })
     dialpadDivider.beGone()
 
-    val sheet = dialpadHolder.addGlassSheet(dialpadList)
+    val sheet = dialpadHolder.addGlassSheet(list)
+    sheet.frame.title.setText(R.string.dialpad)
+    sheet.frame.takeToolbar(dialpadToolbar, listOf(R.id.add_number_to_contact to context.getString(R.string.matte_add)))
     dialpadInput.background = null
     dialpadInput.setPadding(0, context.dp(4), 0, context.dp(8))
     dialpadInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, NUMBER_SIZE)
     sheet.addView(dialpadInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     dialpadWrapper.applyMatteKeys()
     sheet.addView(dialpadWrapper.root, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-    val call = GlassButton(context).set(context.getString(R.string.matte_dial), org.fossify.commons.R.drawable.ic_phone_vector, GlassKey.FILLED)
+    val call = GlassButton(context).set(context.getString(R.string.matte_dial), 0, GlassKey.FILLED)
     call.setOnClickListener { dialpadCallButton.performClick() }
     call.setOnLongClickListener { dialpadCallButton.performLongClick() }
-    dialpadClearChar.background = context.glassKeyBackground(GlassKey.NORMAL)
-    dialpadClearChar.scaleType = ImageView.ScaleType.CENTER_INSIDE
-    sheet.addKeyRow(call to 1f, dialpadClearChar to ERASE_WEIGHT)
+    val erase = GlassButton(context).set(context.getString(R.string.matte_erase), 0, GlassKey.NORMAL)
+    erase.setOnClickListener { dialpadClearChar.performClick() }
+    erase.setOnLongClickListener { dialpadClearChar.performLongClick() }
+    sheet.addKeyRow(call to 1f, erase to ERASE_WEIGHT)
 }
 
 // ---------------------------------------------------------------- rows
@@ -396,7 +420,7 @@ fun ItemRecentCallBinding.applyMatteStyle(call: RecentCall) {
     val isMissed = call.type == Calls.MISSED_TYPE
     val location = itemRecentsLocation.takeIf { it.isVisible }?.text?.toString()
     val hasSim = itemRecentsSimId.isVisible
-    root.applyGlassRow(ROW_HEIGHT)
+    root.applyGlassRow(GLASS_ROW_DOUBLE)
     arrayOf(
         itemRecentsImage, itemRecentsType, itemRecentsLocation, itemRecentsDateTimeDurationSeparator, itemRecentsSimImage, overflowMenuIcon
     ).forEach { it.beGone() }
@@ -409,6 +433,7 @@ fun ItemRecentCallBinding.applyMatteStyle(call: RecentCall) {
         }
         typeface = context.glassFont()
         setTextColor(context.glassColor(R.color.glass_bright))
+        includeFontPadding = false
         setPadding(0, 0, 0, 0)
         placeRow(start, itemRecentsDuration.id)
         updateLayoutParams<ConstraintLayout.LayoutParams> {
@@ -422,7 +447,8 @@ fun ItemRecentCallBinding.applyMatteStyle(call: RecentCall) {
         typeface = context.glassFont()
         maxLines = 1
         ellipsize = android.text.TextUtils.TruncateAt.END
-        setTextColor(if (isMissed) context.getColor(R.color.glass_red) else context.glassColor(R.color.glass_muted))
+        if (isMissed) setTextColor(context.getColor(R.color.glass_red)) else setTextColor(context.glassMutedInRow())
+        includeFontPadding = false
         setPadding(0, 0, 0, 0)
         placeRow(start, itemRecentsDuration.id)
         updateLayoutParams<ConstraintLayout.LayoutParams> {
@@ -439,7 +465,7 @@ fun ItemRecentCallBinding.applyMatteStyle(call: RecentCall) {
         typeface = context.glassFont()
         maxWidth = context.dp(TIME_WIDTH + SIDE)
         maxLines = 1
-        setTextColor(context.glassColor(R.color.glass_muted))
+        setTextColor(context.glassMutedInRow())
         setPadding(0, 0, 0, 0)
         updateLayoutParams<ConstraintLayout.LayoutParams> {
             width = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -469,7 +495,7 @@ private fun TextView.placeRow(start: Int, endId: Int) = updateLayoutParams<Const
 /** The avatar is loaded later, so it is hidden. The details of the contact are in the menu of a selected row. */
 fun ConstraintLayout.applyMatteContactStyle(isStarred: Boolean) {
     val name = findViewById<TextView>(org.fossify.commons.R.id.item_contact_name)
-    applyGlassRow(CONTACT_HEIGHT, SCROLLER_PADDING)
+    applyGlassRow(GLASS_ROW, SCROLLER_PADDING)
     findViewById<ImageView>(org.fossify.commons.R.id.item_contact_image).beGone()
     glassStar(isStarred)
     name.updateLayoutParams<ConstraintLayout.LayoutParams> {
@@ -485,7 +511,6 @@ fun ConstraintLayout.applyMatteContactStyle(isStarred: Boolean) {
 /** Shows the state of a hidden button of the original layout, its click does the work. */
 private class CallKey(private val original: ImageView, private val textId: Int) {
     val button = GlassButton(original.context)
-    private var icon: Drawable? = null
     private var isActive: Boolean? = null
 
     init {
@@ -499,11 +524,9 @@ private class CallKey(private val original: ImageView, private val textId: Int) 
             button.isEnabled = original.isEnabled
             button.alpha = if (original.isEnabled) 1f else DISABLED_ALPHA
         }
-        if (icon !== original.drawable || isActive != original.isActivated) {
-            icon = original.drawable
+        if (isActive != original.isActivated) {
             isActive = original.isActivated
             button.set(button.context.getString(textId), 0, if (original.isActivated) GlassKey.ON else GlassKey.NORMAL)
-            button.setIcon(original.drawable?.constantState?.newDrawable()?.mutate())
         }
         if (button.contentDescription != original.contentDescription) button.contentDescription = original.contentDescription
     }
@@ -525,7 +548,7 @@ fun ActivityCallBinding.applyMatteStyle() {
         height = context.dp(KEY_HEIGHT_BIG)
         setMargins(gap, gap, gap, gap)
     }
-    val end = GlassButton(context).set(context.getString(R.string.matte_end), R.drawable.ic_phone_down_vector, GlassKey.DANGER)
+    val end = GlassButton(context).set(context.getString(R.string.matte_end), 0, GlassKey.DANGER)
     end.id = View.generateViewId()
     end.setOnClickListener { callEnd.performClick() }
 

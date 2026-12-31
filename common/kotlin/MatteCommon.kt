@@ -1,8 +1,11 @@
 package org.fossify.@APP@.helpers
 
+import android.app.LocaleManager
 import android.content.Context
 import android.graphics.drawable.InsetDrawable
 import android.graphics.Typeface
+import android.os.Build
+import android.os.LocaleList
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
@@ -12,6 +15,7 @@ import androidx.core.content.edit
 import androidx.core.view.updateLayoutParams
 import androidx.recyclerview.widget.RecyclerView
 import java.io.IOException
+import java.util.Locale
 import org.fossify.commons.extensions.beGone
 import org.fossify.commons.extensions.getProperBackgroundColor
 import org.fossify.commons.extensions.getProperPrimaryColor
@@ -31,6 +35,7 @@ import org.fossify.@APP@.R
  * The parts of the matte black look that are the same in every app.
  */
 private const val MATTE_FONT = "CaskaydiaMonoNerdFontMono-Regular.ttf"
+private const val ENGLISH = "en"
 private const val SEARCH_HEIGHT = 46
 private const val TAB_PADDING = 5
 private const val TAB_MARGIN = 10
@@ -53,7 +58,24 @@ private val matteAvatarColors = listOf(
     0xFF2F373B,
 )
 
+/**
+ * The apps are only in English, the other translations are not in the APK. This is for the dates and numbers, these
+ * follow the language of the phone. The country stays, because the phone numbers without a prefix belong to it.
+ */
+fun Context.useEnglish() {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val manager = getSystemService(LocaleManager::class.java)
+        val english = LocaleList(manager.systemLocales[0].inEnglish())
+        // kept by the system, so it is changed only once
+        if (manager.applicationLocales != english) manager.applicationLocales = english
+    }
+    if (Locale.getDefault().language != ENGLISH) Locale.setDefault(Locale.getDefault().inEnglish())
+}
+
+private fun Locale.inEnglish(): Locale = Locale.Builder().setLanguage(ENGLISH).setRegion(country).build()
+
 fun Context.setupMatteStyle() {
+    useEnglish()
     // used by commons for every letter avatar, including the ones at notifications
     letterBackgroundColors.clear()
     letterBackgroundColors.addAll(matteAvatarColors)

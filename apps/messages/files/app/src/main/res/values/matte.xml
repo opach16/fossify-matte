@@ -4,12 +4,22 @@
     <string name="matte_all">All</string>
     <string name="matte_unread">Unread</string>
     <string name="matte_archive">Archive</string>
-    <string name="matte_search_hint">search in messages</string>
+    <string name="matte_search_hint">search</string>
     <string name="matte_me">You</string>
-    <plurals name="matte_unread_count">
-        <item quantity="one">%d unread</item>
-        <item quantity="other">%d unread</item>
-    </plurals>
     <string name="matte_new_message">New message</string>
     <item name="matte_thread" type="id" />
+    <string name="matte_new">New</string>
+    <string name="matte_call">Call</string>
+    <string name="matte_message_hint">message</string>
+    <string name="matte_attach">Attach</string>
+    <string name="matte_send">Send</string>
+    <string name="matte_send_mms">Send MMS</string>
+    <string name="matte_do_archive">Archive</string>
+    <string name="matte_do_unarchive">Unarchive</string>
+    <string name="matte_mark_read">Read</string>
+    <string name="matte_mark_unread">Unread</string>
+    <string name="matte_delete">Delete</string>
+    <string name="matte_restore">Restore</string>
+    <string name="matte_copy">Copy</string>
+    <string name="matte_share">Share</string>
 </resources>

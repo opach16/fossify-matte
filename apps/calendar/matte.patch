@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle.kts b/app/build.gradle.kts
-index dfd9f150751525864f1386d93a364ac003919343..9cfd76dd1cdde2c191cc029a6e30f5735ede6afa 100644
+index dfd9f150751525864f1386d93a364ac003919343..0a3051a8918f0af4433e7363da37e1dad6119b57 100644
 --- a/app/build.gradle.kts
 +++ b/app/build.gradle.kts
 @@ -29,9 +29,10 @@ base {
@@ -14,6 +14,15 @@ index dfd9f150751525864f1386d93a364ac003919343..9cfd76dd1cdde2c191cc029a6e30f573
          minSdk = project.libs.versions.app.build.minimumSDK.get().toInt()
          targetSdk = project.libs.versions.app.build.targetSDK.get().toInt()
          versionCode = project.property("VERSION_CODE").toString().toInt()
+@@ -107,7 +108,7 @@ android {
+ 
+     androidResources {
+         @Suppress("UnstableApiUsage")
+-        generateLocaleConfig = true
++        localeFilters += "en"
+     }
+ 
+     tasks.withType<KotlinCompile> {
 diff --git a/app/src/main/kotlin/org/fossify/calendar/App.kt b/app/src/main/kotlin/org/fossify/calendar/App.kt
 index dd73ff6bdf3bf3df80a364d195c9d068d561e953..1bf72bc057b7cce435aa1d3f4c944b426340c23e 100644
 --- a/app/src/main/kotlin/org/fossify/calendar/App.kt

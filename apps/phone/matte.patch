@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle.kts b/app/build.gradle.kts
-index 09ee282bc5131ed90d6d70a703ba14a05afd425f..9573e9303daaf9a4f801380b88ad631879e2933e 100644
+index 09ee282bc5131ed90d6d70a703ba14a05afd425f..5ae1dc81c44bcbe098a83b02177e50250a820e98 100644
 --- a/app/build.gradle.kts
 +++ b/app/build.gradle.kts
 @@ -25,9 +25,10 @@ fun hasSigningVars(): Boolean {
@@ -14,6 +14,15 @@ index 09ee282bc5131ed90d6d70a703ba14a05afd425f..9573e9303daaf9a4f801380b88ad6318
          minSdk = project.libs.versions.app.build.minimumSDK.get().toInt()
          targetSdk = project.libs.versions.app.build.targetSDK.get().toInt()
          versionName = project.property("VERSION_NAME").toString()
+@@ -101,7 +102,7 @@ android {
+ 
+     androidResources {
+         @Suppress("UnstableApiUsage")
+-        generateLocaleConfig = true
++        localeFilters += "en"
+     }
+ 
+     tasks.withType<KotlinCompile> {
 diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
 index 5bb5858356afdc95f156354b36969f98c97a2006..b0dd0ba87ecea3506190b2287bab91d42cdc7835 100644
 --- a/app/src/main/AndroidManifest.xml

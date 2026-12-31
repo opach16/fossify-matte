@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The words on the frames, the same in all apps. -->
+<resources>
+    <string name="matte_more">More</string>
+    <string name="matte_back">Back</string>
+    <string name="matte_cancel">Cancel</string>
+    <string name="matte_selected">%s selected</string>
+    <!-- hidden, the apps are only in English -->
+    <item name="settings_language_holder" type="id" />
+</resources>

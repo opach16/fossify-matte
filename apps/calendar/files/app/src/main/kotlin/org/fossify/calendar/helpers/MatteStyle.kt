@@ -9,7 +9,6 @@ import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
 import android.text.TextUtils
 import android.view.Gravity
-import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
@@ -18,6 +17,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.RelativeLayout
 import android.widget.TextView
+import androidx.activity.ComponentActivity
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.content.edit
 import androidx.core.graphics.ColorUtils
@@ -54,12 +54,9 @@ import org.joda.time.LocalDate
  * only need one-line calls and stay easy to rebase.
  */
 private const val SIDE = 13
-private const val EVENT_ROW = 60
 private const val MONTH_GAP = 26
 private const val TITLE_SIDE = 4
-private const val FORM_ROW = 48
-private const val FORM_PADDING = 11
-private const val TASK_KEY_WEIGHT = 0.45f
+private const val FORM_PADDING = 9
 private const val DASH_RATIO = 0.35f
 private const val DAY_RADIUS = 7f
 private const val DAYS_IN_YEAR = 365
@@ -157,7 +154,7 @@ fun MyRecyclerView.scrollToUpcoming(items: List<ListItem>) {
 
 // ---------------------------------------------------------------- main screen
 
-/** The views go to the top, the search and the key for new events below the frame. */
+/** The views are in the line of the frame and the month in its first row, the search and new events below it. */
 fun ActivityMainBinding.setupMatteGlass(activity: MainActivity) {
     swipeRefreshLayout.updateLayoutParams<ConstraintLayout.LayoutParams> {
         bottomToTop = ConstraintLayout.LayoutParams.UNSET
@@ -167,7 +164,8 @@ fun ActivityMainBinding.setupMatteGlass(activity: MainActivity) {
     val sheet = mainCoordinator.addGlassSheet(calendarCoordinator)
     val header = mainMenu.setupGlassHeader("", sheet)
     sheet.frame.secondTitle.setText(R.string.matte_events)
-    header.title.setOnClickListener { activity.showGoToDateDialog() }
+    val heading = sheet.frame.addHeading()
+    heading.setOnClickListener { activity.showGoToDateDialog() }
     val views = listOf(MONTHLY_DAILY_VIEW, WEEKLY_VIEW, EVENTS_LIST_VIEW)
     val names = listOf(R.string.matte_month, R.string.matte_week_view, R.string.matte_list).map { activity.getString(it) }
     val filters = GlassFilters(activity, names) { activity.changeView(views[it]) }
@@ -176,18 +174,27 @@ fun ActivityMainBinding.setupMatteGlass(activity: MainActivity) {
     (quickCalendarFilter.parent as ViewGroup).removeView(quickCalendarFilter)
     sheet.addView(quickCalendarFilter, 0, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
-    val event = GlassButton(activity)
-        .set(activity.getString(R.string.new_event), 0, GlassKey.PRIMARY)
-    event.setOnClickListener { fabEventLabel.performClick() }
-    val task = GlassButton(activity)
-        .set(activity.getString(R.string.new_task), R.drawable.ic_task_vector, GlassKey.NORMAL, showText = false)
-    task.setOnClickListener { fabTaskLabel.performClick() }
-    sheet.addKeyRow(task to TASK_KEY_WEIGHT, event to 1f)
+    header.addSearchAction(activity.getString(R.string.matte_new)) { fabEventLabel.performClick() }
+        .contentDescription = activity.getString(R.string.new_event)
+    val task = header.addSearchAction(activity.getString(R.string.task)) { fabTaskLabel.performClick() }
+    task.contentDescription = activity.getString(R.string.new_task)
+    task.setTextColor(activity.glassColor(R.color.glass_muted))
 
-    mainMenu.requireToolbar().menu.apply {
-        for (i in 0 until size()) getItem(i).setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
-        findItem(R.id.go_to_today).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
-        findItem(R.id.go_to_date).setIcon(R.drawable.ic_calendar_vector).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+    // the list of a day, and the results of the search
+    sheet.addSelection(
+        activity, header.searchRow, listOf(
+            listOf(GlassVerb(R.id.cab_share, activity.getString(R.string.matte_share), GlassKey.PRIMARY)),
+            listOf(GlassVerb(R.id.cab_delete, activity.getString(R.string.matte_delete), GlassKey.DELETE)),
+        )
+    )
+    val menu = mainMenu.requireToolbar().menu
+    val today = sheet.frame.addAction(activity.getString(org.fossify.commons.R.string.today)) {
+        menu.performIdentifierAction(R.id.go_to_today, 0)
+    }
+    // the menu stays the last one
+    (today.parent as ViewGroup).apply {
+        removeView(today)
+        addView(today, 0)
     }
 
     var selected = -2
@@ -199,6 +206,7 @@ fun ActivityMainBinding.setupMatteGlass(activity: MainActivity) {
         }
         calendarFab.isVisible = false
         task.isVisible = activity.config.allowCreatingTasks
+        today.isVisible = menu.findItem(R.id.go_to_today).isVisible
 
         val fragment = activity.supportFragmentManager.findFragmentById(R.id.fragments_holder) as? MyFragmentHolder
         val view = fragment?.viewType ?: activity.config.storedView
@@ -208,14 +216,13 @@ fun ActivityMainBinding.setupMatteGlass(activity: MainActivity) {
             filters.select(index)
         }
         sheet.frame.splitMonth(fragmentsHolder)
-        header.showDate(view, fragment?.getCurrentDate())
+        heading.showDate(view, fragment?.getCurrentDate())
         true
     }
 }
 
 /** Called before every frame, so the texts are set only when they are different. */
-private fun GlassHeader.showDate(view: Int, date: DateTime?) {
-    val context = title.context
+private fun GlassHeading.showDate(view: Int, date: DateTime?) {
     val now = DateTime()
     val shown = date ?: now
     val text = if (view == YEARLY_VIEW) {
@@ -223,7 +230,6 @@ private fun GlassHeader.showDate(view: Int, date: DateTime?) {
     } else {
         "${Formatter.getMonthName(context, shown.monthOfYear)} ${shown.year}".replaceFirstChar { it.uppercase() }
     }
-    if (title.text.toString() != text) title.text = text
 
     val isThisMonth = shown.year == now.year && shown.monthOfYear == now.monthOfYear
     val week = when (view) {
@@ -233,7 +239,7 @@ private fun GlassHeader.showDate(view: Int, date: DateTime?) {
         YEARLY_VIEW -> 0
         else -> if (isThisMonth) now.weekOfWeekyear else 0
     }
-    setSubtitle(if (week == 0) "" else context.getString(R.string.matte_week, week))
+    set(text, if (week == 0) "" else context.getString(R.string.matte_week, week))
 }
 
 // ---------------------------------------------------------------- events
@@ -283,17 +289,17 @@ private fun EventListItemBinding.applyMatteEvent(
 ) {
     val context = root.context
     val row = eventItemTitle.parent as ConstraintLayout
-    if (row.background != null) {
+    if (eventItemColorBar.isVisible) {
         // only once, the views are recycled
-        row.background = null
-        root.background = ColorDrawable(Color.TRANSPARENT)
-        root.foreground = context.getDrawable(org.fossify.commons.R.drawable.selector_clickable)
+        root.foreground = null
         root.updateLayoutParams<ViewGroup.MarginLayoutParams> {
             marginStart = 0
             marginEnd = 0
             bottomMargin = 0
         }
-        row.applyGlassRow(EVENT_ROW)
+        row.applyGlassRow(GLASS_ROW_DOUBLE)
+        row.background = null
+        root.background = context.glassRowBackground()
         eventItemColorBar.beGone()
         placeEventTexts()
     }
@@ -324,8 +330,11 @@ private fun EventListItemBinding.applyMatteEvent(
     }
 
     eventItemTitle.applyGlassText(ROW_NAME_SIZE, R.color.glass_bright)
+    eventItemTitle.includeFontPadding = false
     arrayOf(eventItemDescription, eventItemTime).forEach {
         it.applyGlassText(ROW_INFO_SIZE, R.color.glass_muted)
+        it.setTextColor(context.glassMutedInRow())
+        it.includeFontPadding = false
         it.alpha = 1f
     }
     if (isPrintVersion) {
@@ -337,7 +346,7 @@ private fun EventListItemBinding.applyMatteEvent(
         isActive || start <= LocalDate.now() && end >= LocalDate.now() -> primaryColor
         else -> context.glassColor(R.color.glass_muted)
     }
-    if (!isPrintVersion) eventItemTime.setTextColor(iconColor)
+    if (!isPrintVersion && iconColor != context.glassColor(R.color.glass_muted)) eventItemTime.setTextColor(iconColor)
     if (isTask) {
         val isDone = eventItemTitle.paintFlags and Paint.STRIKE_THRU_TEXT_FLAG != 0
         eventItemTitle.text = TextUtils.concat(if (isDone) "[x] " else "[ ] ", eventItemTitle.text)
@@ -387,6 +396,7 @@ private fun EventListItemBinding.placeEventTexts() {
 private class FormRow(val icon: ImageView?, val content: View, vararg val ends: View, val canChange: Boolean = false)
 
 fun ActivityEventBinding.applyMatteStyle() {
+    val hadFocus = eventTitle.hasFocus()
     eventTimeImage.setImageResource(R.drawable.ic_calendar_vector)
     eventHolder.applyMatteForm(
         FormRow(eventTimeImage, eventStartDate, eventStartTime),
@@ -412,10 +422,11 @@ fun ActivityEventBinding.applyMatteStyle() {
     eventCalendarSubtitle.applyGlassText(ROW_INFO_SIZE, R.color.glass_muted)
     eventTimeImage.colorFilter = null
     eventTimeImage.imageTintList = ColorStateList.valueOf(root.context.getProperPrimaryColor())
-    eventCoordinator.addFormGlass(eventNestedScrollview, eventTitle, eventToolbar)
+    eventCoordinator.addFormGlass(eventNestedScrollview, eventTitle, hadFocus, eventToolbar)
 }
 
 fun ActivityTaskBinding.applyMatteStyle() {
+    val hadFocus = taskTitle.hasFocus()
     taskTimeImage.setImageResource(R.drawable.ic_calendar_vector)
     taskHolder.applyMatteForm(
         FormRow(taskTimeImage, taskDate, taskTime),
@@ -440,7 +451,7 @@ fun ActivityTaskBinding.applyMatteStyle() {
     taskCoordinator.addView(holder, ViewGroup.LayoutParams(0, 0))
     val done = GlassButton(root.context)
     done.setOnClickListener { toggleMarkComplete.performClick() }
-    taskCoordinator.addFormGlass(taskNestedScrollview, taskTitle, taskToolbar, done)
+    taskCoordinator.addFormGlass(taskNestedScrollview, taskTitle, hadFocus, taskToolbar, done)
     done.isVisible = false
     root.viewTreeObserver.addOnGlobalLayoutListener {
         done.isVisible = toggleMarkComplete.isVisible
@@ -462,7 +473,7 @@ private fun RelativeLayout.applyMatteForm(vararg rows: FormRow) {
     val holders = rows.map { row ->
         val holder = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = context.dp(FORM_ROW)
+            minimumHeight = context.dp(GLASS_ROW)
             setPadding(context.dp(SIDE), 0, context.dp(SIDE), 0)
         }
         row.icon?.apply {
@@ -529,32 +540,31 @@ private fun View.applyFormTexts(isRoot: Boolean) {
     }
 }
 
-/** The title is the first thing to write, so it is next to the keyboard together with the key for saving. */
-private fun ViewGroup.addFormGlass(content: View, title: EditText, toolbar: MaterialToolbar, vararg keys: View) {
-    val hadFocus = title.hasFocus()
+/** The title is the first thing to write, so it is next to the keyboard together with the word for saving. */
+private fun ViewGroup.addFormGlass(content: View, title: EditText, hadFocus: Boolean, toolbar: MaterialToolbar, vararg keys: View) {
     val sheet = addGlassSheet(content)
+    toolbar.menu.findItem(R.id.save).isVisible = false
+    sheet.frame.takeToolbar(toolbar) { (it as ComponentActivity).onBackPressedDispatcher.onBackPressed() }
     (title.parent as? ViewGroup)?.removeView(title)
     title.applyFormTexts(isRoot = true)
-    val icon = context.formIcon(org.fossify.commons.R.drawable.ic_edit_vector)
-    icon.imageTintList = ColorStateList.valueOf(context.glassColor(R.color.glass_muted))
+    title.applyGlassCursor(title.hint?.toString().orEmpty())
+    title.setPadding(context.dp(9), 0, 0, 0)
+    val save = context.glassWord(context.getString(org.fossify.commons.R.string.save), context.getProperPrimaryColor()) {
+        toolbar.menu.performIdentifierAction(R.id.save, 0)
+    }
+    save.id = R.id.save
+    val fullHeight = ViewGroup.LayoutParams.MATCH_PARENT
     val row = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(context.dp(SIDE), 0, context.dp(SIDE), 0)
+        setPadding(context.dp(14), 0, context.dp(6), 0)
         background = context.glassKeyBackground(GlassKey.NORMAL)
-        addView(icon, LinearLayout.LayoutParams(context.dp(20), context.dp(20)))
-        addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-            marginStart = context.dp(ICON_TEXT_START - 20)
-        })
+        addView(context.glassPrompt(), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, fullHeight))
+        addView(title, LinearLayout.LayoutParams(0, fullHeight, 1f))
+        addView(save, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, fullHeight))
     }
-    sheet.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-        setMargins(context.dp(TITLE_SIDE), 0, context.dp(TITLE_SIDE), context.dp(TITLE_SIDE))
+    sheet.addView(row, LinearLayout.LayoutParams(fullHeight, context.dp(GLASS_ROW_HEIGHT)).apply {
+        setMargins(context.dp(TITLE_SIDE), 0, context.dp(TITLE_SIDE), 0)
     })
-
-    toolbar.menu.findItem(R.id.save).isVisible = false
-    val save = GlassButton(context)
-        .set(context.getString(org.fossify.commons.R.string.save), org.fossify.commons.R.drawable.ic_check_vector, GlassKey.PRIMARY)
-    save.id = R.id.save
-    save.setOnClickListener { toolbar.menu.performIdentifierAction(R.id.save, 0) }
-    sheet.addKeyRow(*(keys.map { it to 1f } + (save to 1f)).toTypedArray())
+    keys.forEach { sheet.addKeyRow(it to 1f) }
     if (hadFocus) title.requestFocus()
 }

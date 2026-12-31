@@ -3,6 +3,7 @@ package org.fossify.@APP@.helpers
 import android.app.Activity
 import android.app.Application
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Color
@@ -16,21 +17,35 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
+import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
+import android.graphics.drawable.StateListDrawable
 import android.os.Build
 import android.os.Bundle
 import android.text.TextUtils
 import android.util.AttributeSet
 import android.util.TypedValue
+import android.view.ActionMode
 import android.view.Gravity
+import android.view.Menu
+import android.view.MenuInflater
+import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.Button
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.PopupMenu
+import android.widget.PopupWindow
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.view.WindowCallbackWrapper
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -39,48 +54,64 @@ import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.core.widget.NestedScrollView
-import androidx.core.widget.doAfterTextChanged
 import androidx.core.widget.TextViewCompat
+import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.tabs.TabLayout
+import org.fossify.@APP@.R
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.extensions.adjustAlpha
 import org.fossify.commons.extensions.getProperBackgroundColor
 import org.fossify.commons.extensions.getProperPrimaryColor
 import org.fossify.commons.extensions.getProperTextColor
+import org.fossify.commons.extensions.hideKeyboard
 import org.fossify.commons.helpers.FontHelper
 import org.fossify.commons.views.MyAppBarLayout
 import org.fossify.commons.views.MySearchMenu
-import org.fossify.@APP@.R
 
 /**
  * The look of a terminal, made after fzf and the floating windows of Neovim: plain black, thin rounded frames
- * with an orange title in the top line, a prompt for the search and outlined keys at the bottom.
+ * with a title or tabs in the top line, a prompt for the search and words instead of icons. The same as in the launcher.
  * Everything is built at runtime, so that the upstream files stay easy to rebase.
  */
+// the sizes are from the launcher: panelF, row and command in its UiList.java
 private const val FRAME_SIDE = 8
-private const val FRAME_LABEL = 20
+private const val FRAME_LINE = 16
+private const val FRAME_LABEL = 30
 private const val FRAME_GAP = 12
-private const val FRAME_END = 4
+private const val SECOND_INSET = 6
+private const val FRAME_END = 5
+private const val LABEL_SIDE = 6
+private const val LABEL_GAP = 7
 private const val TITLE_WIDTH_RATIO = 0.6f
-private const val SHEET_PADDING = 10
+private const val SHEET_PADDING = 7
 private const val SHEET_SIDE = 4
-private const val KEY_RADIUS = 10f
-private const val KEY_GAP = 4
-private const val ROW_GAP = 4
+private const val SHEET_END = 5
+private const val SHEET_MIN_END = 15
+private const val KEY_RADIUS = 9f
+private const val KEY_GAP = 6
+private const val ROW_GAP = 3
 private const val MUTED_ALPHA = 0.6f
-private const val TITLE_HEIGHT = 56
-private const val SEARCH_ROW_HEIGHT = 48
+private const val HEADING_HEIGHT = 34
 private const val SCREEN_SIDE = 13
-private const val CURSOR_WIDTH = 9
+private const val SELECTION_BAR = 4
+private const val CURSOR_WIDTH = 10
+private const val CURSOR_HEIGHT = 22
+private const val HINT_INDENT = "  "
 private const val PROMPT = "❯"
 private const val SMALL_SIZE = 13f
+private const val ACTION_SIZE = 14f
 private const val TAB_SIZE = 15f
 private const val PROMPT_SIZE = 17f
 private const val KEY_TEXT_SIZE = 15f
-const val KEY_HEIGHT = 48
+/** A row with a single line, and one with two. */
+const val GLASS_ROW = 42
+const val GLASS_ROW_DOUBLE = 57
+/** The search, the text field and the keys below a frame. */
+const val GLASS_ROW_HEIGHT = 44
+const val KEY_HEIGHT = GLASS_ROW_HEIGHT
 const val KEY_HEIGHT_BIG = 52
 
 /** These colors belong to the default theme, any other one keeps its own. */
@@ -119,6 +150,7 @@ class GlassWallpaper(private val context: Context, view: View? = null) : Drawabl
 fun Application.setupMatteGlass() {
     registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
         override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
+            activity.useEnglish()
             if (activity is BaseSimpleActivity) {
                 val decor = activity.window.decorView
                 decor.viewTreeObserver.addOnPreDrawListener {
@@ -129,7 +161,12 @@ fun Application.setupMatteGlass() {
         }
 
         override fun onActivityStarted(activity: Activity) {}
-        override fun onActivityResumed(activity: Activity) {}
+        override fun onActivityResumed(activity: Activity) {
+            // there is only one language, see useEnglish
+            val decor = activity.window.decorView
+            decor.post { decor.findViewById<View>(R.id.settings_language_holder)?.isVisible = false }
+        }
+
         override fun onActivityPaused(activity: Activity) {}
         override fun onActivityStopped(activity: Activity) {}
         override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
@@ -179,14 +216,24 @@ private fun View.findAppBar(): MyAppBarLayout? {
 
 // ---------------------------------------------------------------- frame
 
-/** A rounded frame around the content with the labels in its top line. It can be split into two frames. */
+/**
+ * A rounded frame around the content. The title or the tabs are in its top line, and the actions at the end of it.
+ * It can be split into two frames.
+ */
 class GlassFrame(context: Context) : FrameLayout(context) {
     val title = context.glassText(TAB_SIZE, R.color.glass_bright, isBold = true)
-    val subtitle = context.glassText(SMALL_SIZE, R.color.glass_muted)
+    val subtitle = context.glassText(ACTION_SIZE, R.color.glass_muted)
     val secondTitle = context.glassText(TAB_SIZE, R.color.glass_bright, isBold = true)
+
+    private val selection = context.glassText(ACTION_SIZE, R.color.glass_muted)
+    private val start = LabelBox(context)
+    private val actions = LinearLayout(context)
+    private val end = LinearLayout(context)
+    private var tabs: View? = null
 
     private val margin = context.dp(FRAME_SIDE)
     private val label = context.dp(FRAME_LABEL)
+    private val line = context.dp(FRAME_LINE)
     private val radius = KEY_RADIUS * resources.displayMetrics.density
     private val clip = Path()
     private val rect = RectF()
@@ -206,37 +253,89 @@ class GlassFrame(context: Context) : FrameLayout(context) {
             invalidate()
         }
 
+    /** Takes the place of the actions as long as something is selected. */
+    var selectionText: String? = null
+        set(value) {
+            field = value
+            selection.text = value
+            selection.isVisible = value != null
+            actions.isVisible = value == null
+            subtitle.isVisible = value == null && !subtitle.text.isNullOrEmpty()
+        }
+
     init {
         setWillNotDraw(false)
         setPadding(margin + 1, label, margin + 1, 1)
         // the labels are in the padding, the content is cut by the frame
         clipToPadding = false
-        arrayOf(title, secondTitle).forEach { addLabel(it, Gravity.START) }
-        addLabel(subtitle, Gravity.END)
+        arrayOf(title, secondTitle, subtitle, selection).forEach { it.applyLineLabel() }
+        start.addView(title, LayoutParams(LayoutParams.WRAP_CONTENT, label))
+        arrayOf(subtitle, selection, actions).forEach {
+            end.addView(it, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, label))
+        }
+        addLabel(start, Gravity.START)
+        addLabel(secondTitle, Gravity.START)
+        addLabel(end, Gravity.END)
         title.setTextColor(context.getProperPrimaryColor())
         secondTitle.setTextColor(context.getProperPrimaryColor())
+        // it must not cover the end of the frame above it
+        secondTitle.background = InsetDrawable(ColorDrawable(context.getProperBackgroundColor()), 0, context.dp(SECOND_INSET), 0, 0)
+        // the background brings its own padding
+        secondTitle.setPadding(title.paddingLeft, title.paddingTop, title.paddingRight, 0)
         secondTitle.isVisible = false
+        selection.isVisible = false
         // an empty label would only cut the line
-        arrayOf(title, subtitle).forEach { label ->
-            label.isVisible = false
-            label.doAfterTextChanged { label.isVisible = !it.isNullOrEmpty() }
-        }
+        title.isVisible = false
+        title.doAfterTextChanged { title.isVisible = tabs == null && !it.isNullOrEmpty() }
+        subtitle.isVisible = false
+        subtitle.doAfterTextChanged { subtitle.isVisible = selectionText == null && !it.isNullOrEmpty() }
         // the pages of a view pager come later, their lists end at the frame and not below the system bars
         viewTreeObserver.addOnGlobalLayoutListener { keepInFrame() }
     }
 
-    private fun addLabel(view: TextView, side: Int) {
-        view.gravity = Gravity.CENTER_VERTICAL
-        view.setPadding(context.dp(7), 0, context.dp(7), 0)
-        view.setBackgroundColor(context.getProperBackgroundColor())
+    private fun addLabel(view: View, side: Int) {
         super.addView(view, childCount, LayoutParams(LayoutParams.WRAP_CONTENT, label, Gravity.TOP or side).apply {
             topMargin = -label
-            marginStart = context.dp(11)
-            marginEnd = context.dp(11)
+            // the line starts after the round corner
+            marginStart = context.dp(FRAME_SIDE) - 1
+            marginEnd = context.dp(FRAME_SIDE) - 1
         })
     }
 
     fun setContent(view: View) = addView(view, 0, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+
+    /** The first row of the content, for what does not fit in the line next to the tabs. */
+    fun addHeading(): GlassHeading {
+        val content = getChildAt(0)
+        removeView(content)
+        val heading = GlassHeading(context)
+        setContent(LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(heading, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, context.dp(HEADING_HEIGHT)))
+            addView(content, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        })
+        return heading
+    }
+
+    /** The tabs replace the title. */
+    fun setTabs(view: View) {
+        tabs?.let(start::removeView)
+        tabs = view
+        title.isVisible = false
+        start.addView(view, LayoutParams(LayoutParams.WRAP_CONTENT, label))
+    }
+
+    /** A word in the line, that can be tapped. */
+    fun addAction(text: String, onClick: (View) -> Unit): TextView {
+        val action = context.glassText(ACTION_SIZE, R.color.glass_bright)
+        action.applyLineLabel()
+        action.text = text.lowercase()
+        action.applyWordButton(onClick)
+        actions.addView(action, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, label).apply {
+            marginStart = context.dp(LABEL_SIDE)
+        })
+        return action
+    }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED) {
@@ -244,21 +343,30 @@ class GlassFrame(context: Context) : FrameLayout(context) {
             super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(minimumHeight, MeasureSpec.EXACTLY))
             return
         }
-        val space = MeasureSpec.getSize(widthMeasureSpec) - 2 * margin - 2 * context.dp(11)
-        title.maxWidth = (space * TITLE_WIDTH_RATIO).toInt()
-        if (title.isVisible) title.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
-        subtitle.maxWidth = space - context.dp(FRAME_GAP) - if (title.isVisible) title.measuredWidth else 0
+        val unspecified = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+        var space = MeasureSpec.getSize(widthMeasureSpec) - 2 * margin - 2 * context.dp(FRAME_SIDE) - context.dp(FRAME_GAP)
+        if (actions.isVisible) {
+            actions.measure(unspecified, unspecified)
+            space -= actions.measuredWidth
+        }
+        if (selection.isVisible) {
+            selection.measure(unspecified, unspecified)
+            space -= selection.measuredWidth
+        }
+        start.maxWidth = if (subtitle.isVisible) (space * TITLE_WIDTH_RATIO).toInt() else space
+        start.measure(unspecified, unspecified)
+        subtitle.maxWidth = (space - start.measuredWidth).coerceAtLeast(0)
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
     private fun forEachFrame(action: (RectF) -> Unit) {
         val half = paint.strokeWidth / 2
-        val top = label / 2f
+        val top = line.toFloat()
         val end = height - half
         val left = margin + half
         val right = width - margin - half
         if (splitTop > 0) {
-            val second = splitTop - label / 2f
+            val second = splitTop - label + top
             action(rect.apply { set(left, top, right, second - context.dp(FRAME_GAP)) })
             action(rect.apply { set(left, second, right, end) })
         } else {
@@ -270,7 +378,7 @@ class GlassFrame(context: Context) : FrameLayout(context) {
     override fun onDraw(canvas: Canvas) = forEachFrame { canvas.drawRoundRect(it, radius, radius, paint) }
 
     override fun drawChild(canvas: Canvas, child: View, drawingTime: Long): Boolean {
-        if (child == title || child == subtitle || child == secondTitle) return super.drawChild(canvas, child, drawingTime)
+        if (child == start || child == end || child == secondTitle) return super.drawChild(canvas, child, drawingTime)
         clip.reset()
         forEachFrame {
             it.inset(paint.strokeWidth / 2, paint.strokeWidth / 2)
@@ -282,6 +390,56 @@ class GlassFrame(context: Context) : FrameLayout(context) {
         canvas.restore()
         return result
     }
+
+    /** The title or the tabs, these leave the place for the actions. */
+    private class LabelBox(context: Context) : FrameLayout(context) {
+        var maxWidth = Int.MAX_VALUE
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val space = if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED) {
+                maxWidth
+            } else {
+                minOf(maxWidth, MeasureSpec.getSize(widthMeasureSpec))
+            }
+            super.onMeasure(MeasureSpec.makeMeasureSpec(space.coerceAtLeast(0), MeasureSpec.AT_MOST), heightMeasureSpec)
+        }
+    }
+}
+
+/** A name with a muted text at the end. */
+class GlassHeading(context: Context) : LinearLayout(context) {
+    val title = context.glassText(ROW_NAME_SIZE, R.color.glass_bright, isBold = true)
+    val info = context.glassText(ROW_INFO_SIZE, R.color.glass_muted)
+
+    init {
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(context.dp(SCREEN_SIDE), 0, context.dp(SCREEN_SIDE), 0)
+        addView(title, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        addView(info, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = context.dp(FRAME_GAP) })
+    }
+
+    /** Called at every layout. */
+    fun set(titleText: String, infoText: String) {
+        if (title.text.toString() != titleText) title.text = titleText
+        if (info.text.toString() != infoText) info.text = infoText
+    }
+}
+
+/** The text is centered at the line and covers it. */
+private fun TextView.applyLineLabel() {
+    gravity = Gravity.CENTER_VERTICAL
+    setPadding(context.dp(LABEL_SIDE), context.dp(2 * FRAME_LINE - FRAME_LABEL), context.dp(LABEL_SIDE), 0)
+    setBackgroundColor(context.getProperBackgroundColor())
+}
+
+private fun TextView.applyWordButton(onClick: (View) -> Unit) {
+    accessibilityDelegate = object : View.AccessibilityDelegate() {
+        override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+            super.onInitializeAccessibilityNodeInfo(host, info)
+            info.className = Button::class.java.name
+        }
+    }
+    setOnClickListener(onClick)
 }
 
 private fun View.keepInFrame() {
@@ -294,6 +452,9 @@ private fun View.keepInFrame() {
         this is ViewGroup -> children.forEach { it.keepInFrame() }
     }
 }
+
+/** The space below the last row of a screen, with the system bar. */
+fun Context.glassSheetEnd(inset: Int) = maxOf(inset + dp(SHEET_END), dp(SHEET_MIN_END))
 
 /** The bottom part of a screen, with the search and the keys. */
 class GlassSheet(context: Context, val frame: GlassFrame) : LinearLayout(context) {
@@ -315,7 +476,7 @@ class GlassSheet(context: Context, val frame: GlassFrame) : LinearLayout(context
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val types = WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime()
         val inset = ViewCompat.getRootWindowInsets(this)?.getInsets(types)?.bottom ?: 0
-        updatePadding(bottom = inset + context.dp(ROW_GAP))
+        updatePadding(bottom = context.glassSheetEnd(inset))
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 }
@@ -340,7 +501,7 @@ fun ViewGroup.addGlassSheet(content: View): GlassSheet {
 // ---------------------------------------------------------------- keys
 
 /** Only the outline shows the kind of a key, FILLED is for the single most important one. */
-enum class GlassKey { NORMAL, ACTION, ON, PRIMARY, FILLED, DANGER }
+enum class GlassKey { NORMAL, ACTION, ON, PRIMARY, FILLED, DANGER, DELETE }
 
 fun Context.glassKeyBackground(look: GlassKey, inset: Int = 0): Drawable {
     val fill = when (look) {
@@ -372,6 +533,7 @@ fun Context.glassKeyColor(look: GlassKey) = when (look) {
     GlassKey.ACTION, GlassKey.ON, GlassKey.PRIMARY -> getProperPrimaryColor()
     GlassKey.FILLED -> getColor(R.color.glass_on_accent)
     GlassKey.DANGER -> getColor(android.R.color.white)
+    GlassKey.DELETE -> getColor(R.color.glass_red)
     GlassKey.NORMAL -> glassColor(R.color.glass_bright)
 }
 
@@ -438,20 +600,83 @@ fun GlassSheet.addKeyRow(vararg keys: Pair<View, Float>, height: Int = KEY_HEIGH
     addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
         topMargin = context.dp(ROW_GAP)
         bottomMargin = context.dp(ROW_GAP)
-        marginStart = context.dp(2)
-        marginEnd = context.dp(2)
+        // together with the half of a gap the keys start at the frame
+        marginStart = context.dp(FRAME_SIDE - SHEET_SIDE - KEY_GAP / 2)
+        marginEnd = context.dp(FRAME_SIDE - SHEET_SIDE - KEY_GAP / 2)
     })
     return row
 }
 
 // ---------------------------------------------------------------- header
 
-/** The title and the small text are in the line of the frame, the tabs and the menu above it. */
-class GlassHeader(val title: TextView, val subtitle: TextView, val searchRow: LinearLayout) {
+/** The title or the tabs are in the line of the frame, together with the menu. */
+class GlassHeader(val title: TextView, val subtitle: TextView, val searchRow: LinearLayout, private val words: LinearLayout) {
     fun setSubtitle(text: String) {
         // called at every layout
         if (subtitle.text.toString() != text) subtitle.text = text
     }
+
+    /** A word at the end of the search. */
+    fun addSearchAction(text: String, onClick: (View) -> Unit): TextView {
+        val word = words.context.glassWord(text, words.context.getProperPrimaryColor(), onClick)
+        words.addView(
+            word, 0, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        )
+        return word
+    }
+}
+
+/** An action in the search or in a text field. */
+fun Context.glassWord(text: String, color: Int, onClick: (View) -> Unit) = glassText(TAB_SIZE, R.color.glass_bright).apply {
+    this.text = text.lowercase()
+    setTextColor(color)
+    gravity = Gravity.CENTER
+    setPadding(dp(10), 0, dp(10), 0)
+    applyWordButton(onClick)
+}
+
+fun Context.glassPrompt() = glassText(PROMPT_SIZE, R.color.glass_bright, isBold = true).apply {
+    text = PROMPT
+    gravity = Gravity.CENTER
+    setTextColor(context.getProperPrimaryColor())
+    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+}
+
+/** The hint is after the cursor, that is there without the focus too. */
+fun EditText.applyGlassCursor(hintText: String) {
+    hint = HINT_INDENT + hintText.lowercase()
+    if (background !is RestingCursor) background = RestingCursor(this)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        textCursorDrawable = GradientDrawable().apply {
+            setColor(context.glassColor(R.color.glass_bright))
+            setSize(context.dp(CURSOR_WIDTH), 0)
+        }
+    }
+}
+
+private class RestingCursor(private val field: EditText) : Drawable() {
+    private val paint = Paint().apply { color = field.context.glassColor(R.color.glass_bright) }
+
+    override fun isStateful() = true
+
+    override fun onStateChange(state: IntArray): Boolean {
+        invalidateSelf()
+        return true
+    }
+
+    override fun draw(canvas: Canvas) {
+        if (field.isFocused || field.text.isNotEmpty()) return
+        val start = bounds.left + field.paddingLeft + field.context.dp(1).toFloat()
+        val half = field.context.dp(CURSOR_HEIGHT) / 2f
+        canvas.drawRect(start, bounds.exactCenterY() - half, start + field.context.dp(CURSOR_WIDTH), bounds.exactCenterY() + half, paint)
+    }
+
+    override fun setAlpha(alpha: Int) {}
+
+    override fun setColorFilter(colorFilter: ColorFilter?) {}
+
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
 fun Context.glassText(size: Float, colorId: Int, isBold: Boolean = false) = TextView(this).apply {
@@ -463,68 +688,51 @@ fun Context.glassText(size: Float, colorId: Int, isBold: Boolean = false) = Text
     includeFontPadding = false
 }
 
-/** Splits the search bar of commons: the menu stays at the top next to the tabs, the rest goes below the frame. */
+/** Moves the search bar of commons below the frame, its menu is behind a word in the line of the frame. */
 fun MySearchMenu.setupGlassHeader(titleText: String, sheet: GlassSheet): GlassHeader {
     sheet.frame.title.text = titleText
+    setTag(R.id.matte_tabs, sheet.frame)
     val toolbar = binding.topToolbar
     val icon = binding.topToolbarSearchIcon
     val field = binding.topToolbarSearch
     binding.toolbarContainer.removeAllViews()
     binding.searchBarContainer.removeAllViews()
-    binding.searchBarContainer.setPadding(context.dp(3), 0, context.dp(4), 0)
-    binding.searchBarContainer.updateLayoutParams<ViewGroup.LayoutParams> { height = context.dp(TITLE_HEIGHT) }
-    toolbar.setContentInsetsRelative(0, 0)
-    val tabs = FrameLayout(context).apply { id = R.id.matte_tabs }
-    val top = LinearLayout(context).apply {
-        gravity = Gravity.CENTER_VERTICAL
-        // otherwise the search field would get the focus at the start
-        isFocusableInTouchMode = true
-        defaultFocusHighlightEnabled = false
-        addView(tabs, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        addView(toolbar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT))
-    }
-    binding.searchBarContainer.addView(
-        top, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-    )
+    // only for its menu
+    binding.searchBarContainer.addView(toolbar, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+    binding.searchBarContainer.isVisible = false
+    sheet.frame.addAction(context.getString(R.string.matte_more)) { toolbar.menu.showAsGlass(it) }
 
-    val prompt = context.glassText(PROMPT_SIZE, R.color.glass_bright).apply {
-        text = PROMPT
-        gravity = Gravity.CENTER
-        setTextColor(context.getProperPrimaryColor())
-        setPadding(context.dp(14), 0, 0, 0)
-        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        setOnClickListener { icon.performClick() }
-    }
+    val prompt = context.glassPrompt().apply { setOnClickListener { icon.performClick() } }
+    val words = LinearLayout(context)
+    val cancel = context.glassWord(context.getString(R.string.matte_cancel), context.glassColor(R.color.glass_muted)) { closeSearch() }
     val row = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
         background = context.glassKeyBackground(GlassKey.NORMAL)
-        icon.setPadding(context.dp(12), 0, 0, 0)
-        addView(prompt, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        addView(icon, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        field.setPadding(context.dp(10), 0, 0, 0)
-        addView(field, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+        // otherwise the search field would get the focus at the start
+        isFocusableInTouchMode = true
+        defaultFocusHighlightEnabled = false
+        setPadding(context.dp(14), 0, context.dp(6), 0)
+        val fullHeight = ViewGroup.LayoutParams.MATCH_PARENT
+        addView(prompt, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, fullHeight))
+        field.setPadding(context.dp(9), 0, 0, 0)
+        addView(field, LinearLayout.LayoutParams(0, fullHeight, 1f))
+        addView(words, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, fullHeight))
+        addView(cancel, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, fullHeight))
     }
-    // the icon is only the arrow for closing the search
+    cancel.isVisible = false
     row.viewTreeObserver.addOnGlobalLayoutListener {
-        if (icon.isVisible != isSearchOpen) icon.isVisible = isSearchOpen
-        if (prompt.isVisible == isSearchOpen) prompt.isVisible = !isSearchOpen
+        if (cancel.isVisible != isSearchOpen) cancel.isVisible = isSearchOpen
+        if (words.isVisible == isSearchOpen) words.isVisible = !isSearchOpen
     }
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-        field.textCursorDrawable = GradientDrawable().apply {
-            setColor(context.glassColor(R.color.glass_bright))
-            setSize(context.dp(CURSOR_WIDTH), 0)
-        }
-    }
-    sheet.addView(row, 0, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, context.dp(SEARCH_ROW_HEIGHT)).apply {
-        setMargins(context.dp(FRAME_SIDE - SHEET_SIDE), 0, context.dp(FRAME_SIDE - SHEET_SIDE), context.dp(ROW_GAP))
+    sheet.addView(row, 0, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, context.dp(GLASS_ROW_HEIGHT)).apply {
+        setMargins(context.dp(FRAME_SIDE - SHEET_SIDE), 0, context.dp(FRAME_SIDE - SHEET_SIDE), 0)
     })
     applyGlassSearchColors()
-    return GlassHeader(sheet.frame.title, sheet.frame.subtitle, row)
+    return GlassHeader(sheet.frame.title, sheet.frame.subtitle, row, words)
 }
 
-/** The tabs are next to the menu, setupGlassHeader has to be called before. */
-fun MySearchMenu.addGlassFilters(view: View) =
-    findViewById<FrameLayout>(R.id.matte_tabs).addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+/** The tabs are in the line of the frame, setupGlassHeader has to be called before. */
+fun MySearchMenu.addGlassFilters(view: View) = (getTag(R.id.matte_tabs) as GlassFrame).setTabs(view)
 
 /** Commons set these colors at every resume. */
 fun MySearchMenu.applyGlassSearchColors() {
@@ -533,7 +741,7 @@ fun MySearchMenu.applyGlassSearchColors() {
         setHintTextColor(context.glassColor(R.color.glass_muted))
         typeface = context.glassFont()
     }
-    updateHintText(context.getString(R.string.matte_search_hint).lowercase())
+    binding.topToolbarSearch.applyGlassCursor(context.getString(R.string.matte_search_hint))
 }
 
 fun MaterialToolbar.applyGlassTitle(titleText: CharSequence?, subtitleText: String = "") {
@@ -546,6 +754,204 @@ fun MaterialToolbar.applyGlassTitle(titleText: CharSequence?, subtitleText: Stri
     }
 }
 
+/**
+ * The title and the menu of a toolbar go to the line of the frame. The toolbar stays hidden as their source,
+ * the activities change it later. The items from [words] have their own place, the others are in the menu.
+ * The main screens have no [onBack].
+ */
+fun GlassFrame.takeToolbar(
+    toolbar: MaterialToolbar,
+    words: List<Pair<Int, String>> = emptyList(),
+    onBack: ((Activity) -> Unit)? = Activity::finish,
+) {
+    toolbar.isVisible = false
+    val shown = words.map { (id, text) -> id to addAction(text) { toolbar.menu.performIdentifierAction(id, 0) } }
+    val ids = words.map { it.first }
+    val more = addAction(context.getString(R.string.matte_more)) { toolbar.menu.showAsGlass(it, ids) }
+    if (onBack != null) addAction(context.getString(R.string.matte_back)) {
+        // the views in an app bar have a theme around the activity
+        generateSequence(toolbar.context) { (it as? ContextWrapper)?.baseContext }.firstNotNullOfOrNull { it as? Activity }?.apply {
+            hideKeyboard()
+            onBack(this)
+        }
+    }
+    viewTreeObserver.addOnGlobalLayoutListener {
+        val text = toolbar.title?.toString().orEmpty()
+        if (text.isNotEmpty() && title.text.toString() != text) title.text = text
+        shown.forEach { (id, view) ->
+            val isShown = toolbar.menu.findItem(id)?.isVisible == true
+            if (view.isVisible != isShown) view.isVisible = isShown
+        }
+        val hasMore = toolbar.menu.children.any { it.isVisible && it.itemId !in ids }
+        if (more.isVisible != hasMore) more.isVisible = hasMore
+    }
+}
+
+// ---------------------------------------------------------------- menu
+
+/** The visible items in a frame of their own. */
+fun Menu.showAsGlass(anchor: View, except: List<Int> = emptyList(), onClick: (MenuItem) -> Unit = { performIdentifierAction(it.itemId, 0) }) {
+    val context = anchor.context
+    val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    val scroll = ScrollView(context).apply {
+        background = GradientDrawable().apply {
+            setColor(context.getProperBackgroundColor())
+            setStroke(context.dp(1), context.getColor(R.color.glass_line))
+            cornerRadius = KEY_RADIUS * resources.displayMetrics.density
+        }
+        setPadding(context.dp(1), context.dp(FRAME_END), context.dp(1), context.dp(FRAME_END))
+        addView(list)
+    }
+    val popup = PopupWindow(scroll, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, true)
+    children.filter { it.isVisible && it.itemId !in except }.forEach { item ->
+        val row = context.glassText(ROW_NAME_SIZE, R.color.glass_bright)
+        row.text = item.title
+        row.gravity = Gravity.CENTER_VERTICAL
+        row.setPadding(context.dp(SCREEN_SIDE), 0, context.dp(SCREEN_SIDE), 0)
+        row.background = context.glassRowBackground()
+        row.applyWordButton {
+            popup.dismiss()
+            onClick(item)
+        }
+        list.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, context.dp(GLASS_ROW)))
+    }
+    if (list.childCount == 0) return
+    // with a fixed size it ends at the word, and opens upwards at the bottom of the screen
+    scroll.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+    popup.width = scroll.measuredWidth
+    popup.height = minOf(scroll.measuredHeight, popup.getMaxAvailableHeight(anchor))
+    popup.showAsDropDown(anchor, 0, 0, Gravity.END)
+}
+
+// ---------------------------------------------------------------- selection
+
+/** A key for an item of the selection menu. */
+class GlassVerb(val id: Int, val text: String, val look: GlassKey = GlassKey.NORMAL)
+
+/** The keys that are shown instead of the search or of the text field, they share the whole width. */
+class GlassVerbs(context: Context) : LinearLayout(context) {
+    init {
+        isVisible = false
+    }
+
+    fun add(text: String, look: GlassKey, onClick: (View) -> Unit): GlassButton {
+        val key = GlassButton(context).set(text, 0, look)
+        key.setOnClickListener(onClick)
+        key.setPadding(context.dp(4), 0, context.dp(4), 0)
+        // the free space is divided equally, so the longer words get more of it
+        addView(key, LayoutParams(LayoutParams.WRAP_CONTENT, context.dp(GLASS_ROW_HEIGHT), 1f).apply {
+            marginStart = if (childCount > 0) context.dp(KEY_GAP) else 0
+        })
+        return key
+    }
+}
+
+/**
+ * Replaces the bar with icons, that Android shows at the top as long as something is selected. From every group of
+ * [verbs] the first visible item gets a key, the rest of the menu is behind the last one.
+ */
+fun AppCompatActivity.setupGlassSelection(
+    frame: GlassFrame,
+    keys: GlassVerbs,
+    verbs: List<List<GlassVerb>>,
+    isReady: () -> Boolean = { true },
+    onShown: (Boolean) -> Unit,
+) {
+    window.callback = object : WindowCallbackWrapper(window.callback) {
+        override fun onWindowStartingActionMode(callback: ActionMode.Callback, type: Int): ActionMode? {
+            if (type != ActionMode.TYPE_PRIMARY || !isReady()) return super.onWindowStartingActionMode(callback, type)
+            return GlassSelection(this@setupGlassSelection, frame, keys, verbs, callback, onShown).takeIf { it.start() }
+        }
+    }
+}
+
+private class GlassSelection(
+    private val activity: AppCompatActivity,
+    private val frame: GlassFrame,
+    private val keys: GlassVerbs,
+    private val verbs: List<List<GlassVerb>>,
+    private val callback: Callback,
+    private val onShown: (Boolean) -> Unit,
+) : ActionMode() {
+    // never shown, it is only the simplest way to a menu
+    private val items = PopupMenu(activity, keys).menu
+    private var counter: View? = null
+    private var isActive = false
+    private val onBack = object : OnBackPressedCallback(true) {
+        override fun handleOnBackPressed() = finish()
+    }
+
+    fun start(): Boolean {
+        if (!callback.onCreateActionMode(this, items)) return false
+        isActive = true
+        activity.onBackPressedDispatcher.addCallback(onBack)
+        keys.isVisible = true
+        onShown(true)
+        invalidate()
+        return true
+    }
+
+    override fun invalidate() {
+        if (!isActive) return
+        callback.onPrepareActionMode(this, items)
+        // commons write it like "1 / 12"
+        val count = (counter as? TextView)?.text?.toString()?.substringBefore(" /")?.trim().orEmpty()
+        frame.selectionText = activity.getString(R.string.matte_selected, count.ifEmpty { "1" })
+        val shown = verbs.mapNotNull { group -> group.firstOrNull { items.findItem(it.id)?.isVisible == true } }
+        keys.removeAllViews()
+        shown.forEach { verb -> keys.add(verb.text, verb.look) { click(items.findItem(verb.id)) } }
+        val ids = shown.map { it.id }
+        if (items.children.any { it.isVisible && it.itemId !in ids }) {
+            keys.add(activity.getString(R.string.matte_more), GlassKey.NORMAL) { items.showAsGlass(it, ids, ::click) }
+        }
+    }
+
+    private fun click(item: MenuItem) {
+        callback.onActionItemClicked(this, item)
+    }
+
+    override fun finish() {
+        if (!isActive) return
+        isActive = false
+        onBack.remove()
+        keys.isVisible = false
+        frame.selectionText = null
+        onShown(false)
+        callback.onDestroyActionMode(this)
+    }
+
+    override fun getMenu(): Menu = items
+    override fun getMenuInflater(): MenuInflater = activity.menuInflater
+    override fun getCustomView(): View? = counter
+    override fun setCustomView(view: View?) {
+        counter = view
+    }
+
+    override fun getTitle(): CharSequence? = null
+    override fun setTitle(title: CharSequence?) {}
+    override fun setTitle(resId: Int) {}
+    override fun getSubtitle(): CharSequence? = null
+    override fun setSubtitle(subtitle: CharSequence?) {}
+    override fun setSubtitle(resId: Int) {}
+}
+
+/** The actions of a screen without a search. */
+fun GlassSheet.addWords(): GlassVerbs = GlassVerbs(context).also {
+    it.isVisible = true
+    addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+        setMargins(context.dp(FRAME_SIDE - SHEET_SIDE), 0, context.dp(FRAME_SIDE - SHEET_SIDE), 0)
+    })
+}
+
+/** The keys take the place of the search, or are below the frame when there is none. */
+fun GlassSheet.addSelection(activity: AppCompatActivity, searchRow: View?, verbs: List<List<GlassVerb>>) {
+    val keys = GlassVerbs(context)
+    addView(keys, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+        setMargins(context.dp(FRAME_SIDE - SHEET_SIDE), 0, context.dp(FRAME_SIDE - SHEET_SIDE), 0)
+    })
+    activity.setupGlassSelection(frame, keys, verbs) { isShown -> searchRow?.isVisible = !isShown }
+}
+
 // ---------------------------------------------------------------- tabs
 
 fun TabLayout.applyGlassTabs() {
@@ -554,14 +960,14 @@ fun TabLayout.applyGlassTabs() {
     isTabIndicatorFullWidth = false
     setSelectedTabIndicator(null)
     setPadding(0, 0, 0, 0)
-    // the padding of the layout itself would make it scroll
-    getChildAt(0)?.setPadding(context.dp(7), 0, context.dp(7), 0)
+    // the first one starts right after the corner of the frame
+    getChildAt(0)?.setPadding(0, 0, 0, 0)
     background = null
     // commons paint it like a bar at the bottom
     viewTreeObserver.addOnGlobalLayoutListener { if (background != null) background = null }
 }
 
-/** Moves the tabs of commons from the bottom to the top. */
+/** Moves the tabs of commons from the bottom to the line of the frame. */
 fun MySearchMenu.addGlassTabs(tabs: TabLayout) {
     (tabs.parent as ViewGroup).removeView(tabs)
     addGlassFilters(tabs)
@@ -576,8 +982,7 @@ private fun TextView.applyGlassTab(isActive: Boolean) {
     if (text.toString() != text.toString().lowercase()) text = text.toString().lowercase()
     typeface = context.glassFont(isActive)
     setTextColor(if (isActive) context.getProperPrimaryColor() else context.glassColor(R.color.glass_muted))
-    background = null
-    setPadding(context.dp(10), context.dp(12), context.dp(10), context.dp(12))
+    applyLineLabel()
 }
 
 /** Replaces updateBottomTabItemColors of commons, the tabs are at the top here. */
@@ -591,7 +996,7 @@ fun Context.updateGlassTab(view: View?, isActive: Boolean, drawableId: Int? = nu
     }
     view?.setPadding(0, 0, 0, 0)
     view?.findViewById<TextView>(org.fossify.commons.R.id.tab_item_label)?.apply {
-        (layoutParams as? ViewGroup.MarginLayoutParams)?.setMargins(0, 0, 0, 0)
+        (layoutParams as? ViewGroup.MarginLayoutParams)?.setMargins(0, 0, context.dp(LABEL_GAP), 0)
         applyGlassTab(isActive)
     }
 }
@@ -602,12 +1007,13 @@ class GlassFilters(context: Context, names: List<String>, private val onSelected
 
     init {
         isHorizontalScrollBarEnabled = false
-        row.setPadding(context.dp(7), 0, context.dp(7), 0)
-        addView(row)
+        addView(row, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
         names.forEachIndexed { index, name ->
             row.addView(TextView(context).apply {
                 text = name
                 setOnClickListener { onSelected(index) }
+            }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, context.dp(FRAME_LABEL)).apply {
+                marginStart = if (index > 0) context.dp(LABEL_GAP) else 0
             })
         }
         select(0)
@@ -615,7 +1021,11 @@ class GlassFilters(context: Context, names: List<String>, private val onSelected
 
     fun tab(index: Int): View = row.getChildAt(index)
 
-    fun select(index: Int) = row.children.forEachIndexed { i, view -> (view as TextView).applyGlassTab(i == index) }
+    fun select(index: Int) {
+        row.children.forEachIndexed { i, view -> (view as TextView).applyGlassTab(i == index) }
+        // on narrow screens not all of them fit in the line
+        row.getChildAt(index)?.let { tab -> post { smoothScrollTo((tab.right - width).coerceAtLeast(0), 0) } }
+    }
 }
 
 // ---------------------------------------------------------------- rows
@@ -626,6 +1036,24 @@ fun View.applyGlassRow(minHeight: Int, endPadding: Int = SCREEN_SIDE) {
     minimumHeight = context.dp(minHeight)
     (this as? ConstraintLayout)?.minHeight = context.dp(minHeight)
     (layoutParams as? ViewGroup.MarginLayoutParams)?.setMargins(0, 0, 0, 0)
+    background = context.glassRowBackground()
+    foreground = null
+}
+
+/** The muted texts would not be readable on the gray of a selected row. */
+fun Context.glassMutedInRow() = ColorStateList(
+    arrayOf(intArrayOf(android.R.attr.state_selected), intArrayOf()),
+    intArrayOf(glassColor(R.color.glass_text), glassColor(R.color.glass_muted))
+)
+
+/** A selected row is gray with an orange bar at the start. */
+fun Context.glassRowBackground(): Drawable {
+    val bar = LayerDrawable(arrayOf(ColorDrawable(getColor(R.color.glass_line)), ColorDrawable(getProperPrimaryColor()))).apply {
+        setLayerWidth(1, dp(SELECTION_BAR))
+        setLayerGravity(1, Gravity.START or Gravity.FILL_VERTICAL)
+    }
+    val states = StateListDrawable().apply { addState(intArrayOf(android.R.attr.state_selected), bar) }
+    return RippleDrawable(ColorStateList.valueOf(getColor(R.color.glass_ripple)), states, ColorDrawable(-1))
 }
 
 /** The outlined icon at the start of a row. */
@@ -741,7 +1169,7 @@ fun ConstraintLayout.applyGlassContact(
     hasAvatar: Boolean,
     endPadding: Int = SCREEN_SIDE,
 ) {
-    applyGlassRow(if (info == null) 48 else 56, endPadding)
+    applyGlassRow(if (info == null) GLASS_ROW else GLASS_ROW_DOUBLE, endPadding)
     glassStar(isStarred)
     image.isVisible = hasAvatar
     val start = context.dp(if (hasAvatar) 12 else 0)
@@ -751,8 +1179,17 @@ fun ConstraintLayout.applyGlassContact(
             goneStartMargin = start
         }
         view?.typeface = context.glassFont()
+        (view as? TextView)?.includeFontPadding = false
     }
     name.setTextColor(context.glassColor(R.color.glass_bright))
-    info?.setTextColor(context.glassColor(R.color.glass_muted))
+    info?.setTextColor(context.glassMutedInRow())
     info?.alpha = 1f
+    info?.setTextSize(TypedValue.COMPLEX_UNIT_SP, ROW_INFO_SIZE)
+}
+
+/** The empty list lies over the link below "nothing here" and takes its taps. */
+fun View.raiseGlassLink(id: Int) {
+    val link = findViewById<View>(id) ?: return
+    val parent = link.parent as ViewGroup
+    if (parent.indexOfChild(link) != parent.childCount - 1) link.bringToFront()
 }

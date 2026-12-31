@@ -2,36 +2,26 @@ package org.fossify.filemanager.helpers
 
 import android.content.Context
 import android.content.Intent
-import android.content.res.ColorStateList
-import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.LayerDrawable
 import android.os.StatFs
 import android.text.TextUtils
 import android.text.format.DateFormat
-import android.view.Gravity
-import android.view.Menu
-import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import android.widget.ImageView
-import android.widget.LinearLayout
 import android.widget.RelativeLayout
 import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.children
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
-import androidx.recyclerview.widget.RecyclerView
 import java.util.Calendar
 import java.util.Date
 import org.fossify.commons.dialogs.RadioGroupDialog
 import org.fossify.commons.extensions.beGone
 import org.fossify.commons.extensions.formatDate
 import org.fossify.commons.extensions.formatSize
-import org.fossify.commons.extensions.getMimeType
 import org.fossify.commons.extensions.getProperPrimaryColor
 import org.fossify.commons.extensions.getSharedPrefs
 import org.fossify.commons.extensions.getTimeFormat
@@ -39,7 +29,6 @@ import org.fossify.commons.extensions.internalStoragePath
 import org.fossify.commons.extensions.isPathOnOTG
 import org.fossify.commons.extensions.isPathOnSD
 import org.fossify.commons.helpers.DATE_FORMAT
-import org.fossify.commons.models.FileDirItem
 import org.fossify.commons.models.RadioItem
 import org.fossify.filemanager.R
 import org.fossify.filemanager.activities.MainActivity
@@ -59,17 +48,14 @@ import org.fossify.filemanager.models.ListItem
  * only need one-line calls and stay easy to rebase.
  */
 private const val SIDE = 13
-private const val FILE_ROW = 58
-private const val PLAIN_ROW = 48
+private const val LABEL_ROW = 28
 private const val RESOURCES = -2
-private const val BACK_WEIGHT = 0.3f
 private const val FREE_SPACE_SIZE = 34f
-private const val CHECK_RADIUS = 5f
 
 // ---------------------------------------------------------------- main screen
 
-/** The lists go to the top, the search and the keys below the frame with the folder. The keys change when files are selected. */
-fun ActivityMainBinding.setupMatteGlass(activity: MainActivity): MatteActions {
+/** The lists are in the line of the frame and the folder in its first row, the search and new files below it. */
+fun ActivityMainBinding.setupMatteGlass(activity: MainActivity) {
     val pager = mainViewPager
     val tabs = mainTabsHolder
     tabs.beGone()
@@ -88,11 +74,9 @@ fun ActivityMainBinding.setupMatteGlass(activity: MainActivity): MatteActions {
     val storagePage = pageOf(org.fossify.commons.R.string.storage)
     fun files() = pager.findViewById<ItemsFragment>(R.id.items_fragment)
 
-    val back = GlassButton(activity)
-        .set(activity.getString(org.fossify.commons.R.string.back), org.fossify.commons.R.drawable.ic_arrow_left_vector, GlassKey.NORMAL, showText = false)
-    back.setOnClickListener { activity.onBackPressedDispatcher.onBackPressed() }
-    header.title.setOnClickListener { if (pager.currentItem == filesPage) files()?.showPath(activity) }
-    header.subtitle.setOnClickListener { if (storagePage != -1) pager.currentItem = storagePage }
+    val heading = sheet.frame.addHeading()
+    heading.title.setOnClickListener { if (pager.currentItem == filesPage) files()?.showPath(activity) }
+    heading.info.setOnClickListener { if (storagePage != -1) pager.currentItem = storagePage }
 
     val pages = listOf(
         filesPage to org.fossify.commons.R.string.files_tab,
@@ -107,16 +91,13 @@ fun ActivityMainBinding.setupMatteGlass(activity: MainActivity): MatteActions {
     filters.tab(pages.lastIndex).id = R.id.resources
     mainMenu.addGlassFilters(filters)
     val isSaving = activity.intent.action == Intent.ACTION_CREATE_DOCUMENT
-    val add = GlassButton(activity)
-    if (isSaving) {
-        add.set(activity.getString(org.fossify.commons.R.string.save), org.fossify.commons.R.drawable.ic_check_vector, GlassKey.PRIMARY)
-    } else {
-        add.set(activity.getString(R.string.matte_new), 0, GlassKey.PRIMARY)
+    val add = header.addSearchAction(activity.getString(if (isSaving) org.fossify.commons.R.string.save else R.string.matte_new)) {
+        files()?.findViewById<View>(R.id.items_fab)?.performClick()
     }
-    add.setOnClickListener { files()?.findViewById<View>(R.id.items_fab)?.performClick() }
-    val keys = sheet.addKeyRow(back to BACK_WEIGHT, add to 1f)
+    val back = header.addSearchAction(activity.getString(R.string.matte_back)) { activity.onBackPressedDispatcher.onBackPressed() }
+    back.setTextColor(activity.glassColor(R.color.glass_muted))
+    sheet.addSelection(activity, header.searchRow, activity.fileVerbs())
 
-    val actions = MatteActions(sheet, header.searchRow, keys)
     val freeSpace = FreeSpace(activity)
     var selected = -1
     root.viewTreeObserver.addOnGlobalLayoutListener {
@@ -126,14 +107,10 @@ fun ActivityMainBinding.setupMatteGlass(activity: MainActivity): MatteActions {
         fragment?.getBreadcrumbs()?.isVisible = false
         val path = fragment?.currentPath.orEmpty()
         val isFiles = page == filesPage
-        val title = when {
-            page == recentsPage -> activity.getString(R.string.recents)
-            page == storagePage -> activity.getString(org.fossify.commons.R.string.storage)
-            (fragment?.getBreadcrumbs()?.getItemCount() ?: 0) <= 1 -> activity.getString(org.fossify.commons.R.string.files_tab)
-            else -> path.substringAfterLast('/').ifEmpty { "/" } + "/"
-        }
-        if (header.title.text.toString() != title) header.title.text = title
-        header.setSubtitle(if (isFiles && path.isNotEmpty()) freeSpace.get(path) else "")
+        val folder = if ((fragment?.getBreadcrumbs()?.getItemCount() ?: 0) <= 1) "" else path.substringAfterLast('/').ifEmpty { "/" }
+        // the other lists are only what the tab says
+        heading.isVisible = isFiles
+        heading.set(if (folder.isEmpty()) activity.getString(R.string.matte_storage) else "$folder/", if (isFiles && path.isNotEmpty()) freeSpace.get(path) else "")
         back.isVisible = isFiles && (fragment?.getBreadcrumbs()?.getItemCount() ?: 0) > 1
         val index = pages.indexOfFirst { it.first == page }
         if (index != selected) {
@@ -144,12 +121,19 @@ fun ActivityMainBinding.setupMatteGlass(activity: MainActivity): MatteActions {
         add.isVisible = isFiles
     }
 
-    mainMenu.requireToolbar().menu.apply {
-        for (i in 0 until size()) getItem(i).setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
-        findItem(R.id.sort).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
-    }
-    return actions
 }
+
+/** The first ones that are possible, the rest is in the menu. */
+private fun Context.fileVerbs() = listOf(
+    listOf(
+        // when another app asks for files, picking them is the only thing to do
+        GlassVerb(R.id.cab_confirm_selection, getString(org.fossify.commons.R.string.ok), GlassKey.PRIMARY),
+        GlassVerb(R.id.cab_remove, getString(R.string.matte_remove), GlassKey.DELETE),
+        GlassVerb(R.id.cab_copy_to, getString(org.fossify.commons.R.string.copy), GlassKey.PRIMARY)
+    ),
+    listOf(GlassVerb(R.id.cab_move_to, getString(org.fossify.commons.R.string.move))),
+    listOf(GlassVerb(R.id.cab_delete, getString(org.fossify.commons.R.string.delete), GlassKey.DELETE)),
+)
 
 /** The way to the opened folder, the last row leads to the other storages. */
 private fun ItemsFragment.showPath(activity: MainActivity) {
@@ -192,7 +176,7 @@ private class FreeSpace(private val context: Context) {
                     newPath.startsWith(context.internalStoragePath) -> context.getString(R.string.matte_storage)
                     else -> ""
                 }
-                if (name.isEmpty()) newPath else context.getString(R.string.matte_free, name, StatFs(newPath).availableBytes.formatSize())
+                if (name.isEmpty()) newPath else context.getString(R.string.matte_free, StatFs(newPath).availableBytes.formatSize())
             } catch (_: IllegalArgumentException) {
                 newPath
             }
@@ -201,80 +185,7 @@ private class FreeSpace(private val context: Context) {
     }
 }
 
-/** The actions for the selected files, they replace the search and the usual keys. The rest stays in the menu at the top. */
-class MatteActions(sheet: GlassSheet, private vararg val usual: View) {
-    private val context = sheet.context
-    private val info = TextView(context).apply {
-        applyGlassText(ROW_INFO_SIZE, R.color.glass_muted)
-        gravity = Gravity.CENTER
-        setPadding(0, 0, 0, context.dp(6))
-    }
-    private var callback: ((Int) -> Unit)? = null
-    private val rows: List<View>
-
-    private val rename = key(R.id.cab_rename, R.string.matte_name, org.fossify.commons.R.drawable.ic_edit_vector)
-    private val share = key(R.id.cab_share, org.fossify.commons.R.string.share, org.fossify.commons.R.drawable.ic_share_vector, GlassKey.PRIMARY)
-
-    init {
-        sheet.addView(info, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        val copy = key(R.id.cab_copy_to, org.fossify.commons.R.string.copy, org.fossify.commons.R.drawable.ic_copy_vector)
-        val move = key(R.id.cab_move_to, org.fossify.commons.R.string.move, R.drawable.ic_matte_folder)
-        val delete = key(R.id.cab_delete, org.fossify.commons.R.string.delete, org.fossify.commons.R.drawable.ic_delete_vector)
-        delete.children.forEach {
-            val red = context.glassColor(R.color.glass_red)
-            if (it is TextView) it.setTextColor(red) else (it as ImageView).imageTintList = ColorStateList.valueOf(red)
-        }
-        rows = listOf(info, sheet.addKeyRow(copy to 1f, move to 1f, rename to 1f), sheet.addKeyRow(delete to 1f, share to 2f))
-        hide()
-    }
-
-    private fun key(id: Int, textId: Int, iconId: Int, look: GlassKey = GlassKey.NORMAL) =
-        GlassButton(context).set(context.getString(textId), iconId, look).apply {
-            setOnClickListener { callback?.invoke(id) }
-        }
-
-    fun show(callback: (Int) -> Unit) {
-        this.callback = callback
-        usual.forEach { it.isVisible = false }
-        rows.forEach { it.isVisible = true }
-    }
-
-    fun hide() {
-        callback = null
-        rows.forEach { it.isVisible = false }
-        usual.forEach { it.isVisible = true }
-    }
-
-    fun prepare(menu: Menu, items: List<FileDirItem>) {
-        arrayOf(R.id.cab_rename, R.id.cab_share, R.id.cab_copy_to, R.id.cab_move_to, R.id.cab_delete).forEach {
-            menu.findItem(it).isVisible = false
-        }
-        val size = items.filter { !it.isDirectory }.sumOf { it.size }
-        val count = context.resources.getQuantityString(R.plurals.matte_selected, items.size, items.size)
-        info.text = if (size > 0) "$count, ${size.formatSize()}" else count
-    }
-}
-
 // ---------------------------------------------------------------- files
-
-/** Every row gets a check box while files are being selected. */
-fun RecyclerView.Adapter<*>.refreshCheckBoxes(recyclerView: RecyclerView) {
-    recyclerView.post { notifyItemRangeChanged(0, itemCount, Unit) }
-}
-
-private fun Context.checkBox(isChecked: Boolean) = if (isChecked) {
-    val mark = getDrawable(org.fossify.commons.R.drawable.ic_check_vector)!!.mutate()
-    mark.setTint(getColor(R.color.glass_on_accent))
-    LayerDrawable(arrayOf(checkShape(true), mark)).apply { setLayerInset(1, dp(2), dp(2), dp(2), dp(2)) }
-} else {
-    checkShape(false)
-}
-
-private fun Context.checkShape(isChecked: Boolean) = GradientDrawable().apply {
-    cornerRadius = CHECK_RADIUS * resources.displayMetrics.density
-    setSize(dp(20), dp(20))
-    if (isChecked) setColor(getProperPrimaryColor()) else setStroke(dp(1), glassColor(R.color.glass_muted))
-}
 
 /** A date without the year when it is the current one. The format picked in the settings has priority. */
 private fun Context.formatGlassDate(time: Long): String {
@@ -291,7 +202,7 @@ private fun Context.formatGlassDate(time: Long): String {
 }
 
 /** The name with the date below it and the size at the end, the names of folders above the search results are only labels. */
-fun View.applyMatteFileRow(item: ListItem, isSelecting: Boolean, isSelected: Boolean) {
+fun View.applyMatteFileRow(item: ListItem) {
     if (item.isSectionTitle) {
         findViewById<View>(R.id.item_icon)?.isVisible = false
         findViewById<TextView>(R.id.item_section)?.apply {
@@ -307,29 +218,27 @@ fun View.applyMatteFileRow(item: ListItem, isSelecting: Boolean, isSelected: Boo
         isFolder = item.isDirectory,
         info = if (item.isDirectory) count else context.formatGlassDate(item.modified),
         end = if (item.isDirectory) "" else item.size.formatSize(),
-        isSelecting = isSelecting,
-        isSelected = isSelected,
     )
 }
 
 /** Another app gets its own icon, everything in it looks like the files of the phone. */
-fun View.applyMatteResourceRow(row: ResourceRow, label: String, isSelecting: Boolean, isSelected: Boolean) {
+fun View.applyMatteResourceRow(row: ResourceRow, label: String) {
     val document = row.document
     val isFile = document != null && !document.isDirectory
     val info = if (isFile && document!!.modified > 0) context.formatGlassDate(document.modified) else if (isFile) "" else row.details
-    applyMatteRow(document?.isDirectory == true, info, if (isFile) row.details else "", isSelecting && row.isSelectable, isSelected, row.icon)
+    applyMatteRow(document?.isDirectory == true, info, if (isFile) row.details else "", row.icon)
 
     val frame = this as FrameLayout
     val text = frame.findViewById(R.id.matte_label) ?: TextView(context).also {
         it.id = R.id.matte_label
         it.setPadding(context.dp(SIDE), context.dp(8), context.dp(SIDE), 0)
-        frame.addView(it, 0, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, context.dp(PLAIN_ROW - 20)))
+        frame.addView(it, 0, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, context.dp(LABEL_ROW)))
     }
     text.applyGlassText(ROW_INFO_SIZE, R.color.glass_muted)
     text.text = label
     text.isVisible = label.isNotEmpty()
     frame.findViewById<View>(R.id.item_holder).updateLayoutParams<FrameLayout.LayoutParams> {
-        topMargin = if (label.isEmpty()) 0 else context.dp(PLAIN_ROW - 20)
+        topMargin = if (label.isEmpty()) 0 else context.dp(LABEL_ROW)
     }
 }
 
@@ -337,8 +246,6 @@ private fun View.applyMatteRow(
     isFolder: Boolean,
     info: CharSequence,
     end: CharSequence,
-    isSelecting: Boolean,
-    isSelected: Boolean,
     appIcon: Drawable? = null,
 ) {
     val holder = findViewById<ConstraintLayout>(R.id.item_holder)
@@ -347,16 +254,19 @@ private fun View.applyMatteRow(
     val size = findViewById<TextView>(R.id.item_date)
     setPadding(0, 0, 0, 0)
     (layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin = 0
-    if (isSelected) background = ColorDrawable(context.getColor(R.color.glass_key_action))
-    holder.applyGlassRow(FILE_ROW)
+    holder.applyGlassRow(GLASS_ROW_DOUBLE)
+    holder.background = null
+    // the adapters select the frame around the holder
+    foreground = null
+    background = context.glassRowBackground()
     holder.findViewById<View>(R.id.item_icon).isVisible = false
 
-    // only the apps have icons, a check box needs the same place
-    val hasIcon = isSelecting || appIcon != null
+    // only the apps have icons
+    val hasIcon = appIcon != null
     holder.glassIcon(R.drawable.ic_matte_file, 0).apply {
         isVisible = hasIcon
         imageTintList = null
-        setImageDrawable(if (isSelecting) context.checkBox(isSelected) else appIcon)
+        setImageDrawable(appIcon)
     }
 
     val parent = ConstraintLayout.LayoutParams.PARENT_ID
@@ -374,12 +284,16 @@ private fun View.applyMatteRow(
             endToStart = R.id.item_date
             marginStart = context.dp(if (hasIcon) ICON_TEXT_START else 0)
             marginEnd = context.dp(10)
+            topMargin = if (it == details) context.dp(3) else 0
         }
     }
     name.applyGlassText(ROW_NAME_SIZE, R.color.glass_bright)
+    name.includeFontPadding = false
     if (isFolder) name.applyFolderName()
     arrayOf(details to info, size to end).forEach { (view, text) ->
         view.applyGlassText(ROW_INFO_SIZE, R.color.glass_muted)
+        view.setTextColor(context.glassMutedInRow())
+        view.includeFontPadding = false
         view.alpha = 1f
         view.text = text
         view.isVisible = text.isNotEmpty() || view == size
@@ -395,13 +309,13 @@ private fun TextView.applyFolderName() {
 // ---------------------------------------------------------------- other lists
 
 fun ItemDecompressionListFileDirBinding.applyMatteStyle(item: ListItem) {
-    root.applyGlassRow(PLAIN_ROW)
+    root.applyGlassRow(GLASS_ROW)
     itemIcon.beGone()
     itemName.applyGlassText(ROW_NAME_SIZE, R.color.glass_bright)
     if (item.isDirectory) itemName.applyFolderName()
     itemName.setPadding(0, 0, 0, 0)
     itemName.updateLayoutParams<RelativeLayout.LayoutParams> {
-        height = root.context.dp(PLAIN_ROW - 12)
+        height = root.context.dp(GLASS_ROW - 12)
         marginStart = 0
         removeRule(RelativeLayout.ALIGN_TOP)
         removeRule(RelativeLayout.ALIGN_BOTTOM)
@@ -410,35 +324,25 @@ fun ItemDecompressionListFileDirBinding.applyMatteStyle(item: ListItem) {
 }
 
 fun ItemManageFavoriteBinding.applyMatteStyle() {
-    root.applyGlassRow(PLAIN_ROW, endPadding = 0)
+    root.applyGlassRow(GLASS_ROW, endPadding = 0)
     manageFavoriteTitle.applyGlassText(ROW_NAME_SIZE, R.color.glass_bright)
 }
 
 // ---------------------------------------------------------------- resources of other apps
 
-fun ActivityResourcesBinding.setupMatteGlass() {
-    val context = root.context
+fun ActivityResourcesBinding.setupMatteGlass(activity: AppCompatActivity) {
     // the original button stays in an empty holder, it knows if the folder can be changed
-    val holder = FrameLayout(context)
+    val holder = FrameLayout(activity)
     (resourcesFab.parent as ViewGroup).removeView(resourcesFab)
     holder.addView(resourcesFab)
     root.addView(holder, ViewGroup.LayoutParams(0, 0))
 
     val sheet = root.addGlassSheet(resourcesList.parent as View)
-    val menu = resourcesToolbar.menu
-    val refresh = GlassButton(context).set(context.getString(R.string.matte_resource_refresh), 0, GlassKey.NORMAL)
-    refresh.setOnClickListener { menu.performIdentifierAction(R.id.resources_refresh, 0) }
-    val upload = GlassButton(context).set(context.getString(R.string.matte_resource_upload), 0, GlassKey.NORMAL)
-    upload.setOnClickListener { menu.performIdentifierAction(R.id.resources_upload, 0) }
-    val add = GlassButton(context).set(context.getString(R.string.matte_new), org.fossify.commons.R.drawable.ic_plus_vector, GlassKey.PRIMARY)
-    add.setOnClickListener { resourcesFab.performClick() }
-    sheet.addKeyRow(refresh to 1f, upload to 1.5f, add to 1f)
-    root.viewTreeObserver.addOnGlobalLayoutListener {
-        val canCreate = resourcesFab.isVisible
-        upload.isVisible = canCreate
-        add.isVisible = canCreate
-        arrayOf(R.id.resources_refresh, R.id.resources_upload).forEach { menu.findItem(it).isVisible = false }
-    }
+    val add = sheet.frame.addAction(activity.getString(R.string.matte_new)) { resourcesFab.performClick() }
+    // goes one folder up at first
+    sheet.frame.takeToolbar(resourcesToolbar) { activity.onBackPressedDispatcher.onBackPressed() }
+    sheet.addSelection(activity, null, activity.fileVerbs())
+    root.viewTreeObserver.addOnGlobalLayoutListener { add.isVisible = resourcesFab.isVisible }
 }
 
 // ---------------------------------------------------------------- storage

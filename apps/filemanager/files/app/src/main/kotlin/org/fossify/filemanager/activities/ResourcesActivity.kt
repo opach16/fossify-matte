@@ -86,7 +86,7 @@ class ResourcesActivity : SimpleActivity(), ResourcesListener {
         setContentView(binding.root)
         binding.apply {
             setupEdgeToEdge()
-            setupMatteGlass()
+            setupMatteGlass(this@ResourcesActivity)
             setupMaterialScrollListener(resourcesList, resourcesAppbar)
             resourcesFab.setOnClickListener { createDocument() }
             resourcesPlaceholder.setTextColor(getProperTextColor())

@@ -1,10 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="matte_search_hint">name, number or company</string>
+    <string name="matte_search_hint">name or number</string>
     <string name="matte_new_contact">New contact</string>
     <string name="matte_write">Message</string>
-    <plurals name="matte_people">
-        <item quantity="one">%d person</item>
-        <item quantity="other">%d people</item>
-    </plurals>
+    <string name="matte_new">New</string>
+    <string name="matte_add">Add</string>
+    <string name="matte_keypad">Keypad</string>
+    <string name="matte_edit">Edit</string>
+    <string name="matte_edit_contact">Edit contact</string>
+    <string name="matte_rename">Rename</string>
+    <string name="matte_remove">Remove</string>
+    <string name="matte_delete">Delete</string>
+    <string name="matte_star">Star</string>
+    <string name="matte_mail">Email</string>
 </resources>

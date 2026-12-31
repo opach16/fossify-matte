@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle.kts b/app/build.gradle.kts
-index 56a2ae6b37293db26b82d406f46166b7aaf39d85..a15e0d3a14e245fd38d3659757e87d05b3ae8507 100644
+index 56a2ae6b37293db26b82d406f46166b7aaf39d85..9618af7b8fb1e128af9672e1a674127a3d3dcf97 100644
 --- a/app/build.gradle.kts
 +++ b/app/build.gradle.kts
 @@ -28,9 +28,10 @@ base {
@@ -14,6 +14,15 @@ index 56a2ae6b37293db26b82d406f46166b7aaf39d85..a15e0d3a14e245fd38d3659757e87d05
          minSdk = project.libs.versions.app.build.minimumSDK.get().toInt()
          targetSdk = project.libs.versions.app.build.targetSDK.get().toInt()
          versionName = project.property("VERSION_NAME").toString()
+@@ -102,7 +103,7 @@ android {
+ 
+     androidResources {
+         @Suppress("UnstableApiUsage")
+-        generateLocaleConfig = true
++        localeFilters += "en"
+     }
+ 
+     tasks.withType<KotlinCompile> {
 diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
 index 2684edd7f7efd0248ee37f8737a37c092bc40558..5e66ebc478b474dd89b053f0b9d83f9f8af2504f 100644
 --- a/app/src/main/AndroidManifest.xml
@@ -64,39 +73,28 @@ index 499db7a17b8a5ebd840ed0b6a3d7b5bde7c10a50..317c6b261bfe949ac4f88320ffdd1949
          Reprint.initialize(this)
      }
 diff --git a/app/src/main/kotlin/org/fossify/filemanager/activities/MainActivity.kt b/app/src/main/kotlin/org/fossify/filemanager/activities/MainActivity.kt
-index 4e4d3574a9b110acd6944579e2be4f538f2196b2..74582b6add454460eeb00c40d78da851f74a6397 100644
+index 4e4d3574a9b110acd6944579e2be4f538f2196b2..3bea48b311137531c70651b23c3a67f9308a0e13 100644
 --- a/app/src/main/kotlin/org/fossify/filemanager/activities/MainActivity.kt
 +++ b/app/src/main/kotlin/org/fossify/filemanager/activities/MainActivity.kt
-@@ -1,5 +1,8 @@
+@@ -1,5 +1,7 @@
  package org.fossify.filemanager.activities
  
-+import org.fossify.filemanager.helpers.MatteActions
 +import org.fossify.filemanager.helpers.applyGlassSearchColors
 +import org.fossify.filemanager.helpers.setupMatteGlass
  import android.app.Activity
  import android.content.ClipData
  import android.content.Intent
-@@ -84,6 +87,9 @@ class MainActivity : SimpleActivity() {
- 
-     private val binding by viewBinding(ActivityMainBinding::inflate)
- 
-+    var matteActions: MatteActions? = null
-+        private set
-+
-     private var wasBackJustPressed = false
-     private var mTabsToShow = ArrayList<Int>()
- 
-@@ -110,7 +116,8 @@ class MainActivity : SimpleActivity() {
+@@ -110,7 +112,8 @@ class MainActivity : SimpleActivity() {
          storeStateVariables()
          setupTabs()
  
 -        setupEdgeToEdge(padBottomImeAndSystem = listOf(binding.mainTabsHolder))
 +        setupEdgeToEdge()
-+        matteActions = binding.setupMatteGlass(this)
++        binding.setupMatteGlass(this)
  
          if (savedInstanceState == null) {
              config.temporarilyShowHidden = false
-@@ -280,6 +287,7 @@ class MainActivity : SimpleActivity() {
+@@ -280,6 +283,7 @@ class MainActivity : SimpleActivity() {
  
      private fun updateMenuColors() {
          binding.mainMenu.updateColors()
@@ -127,59 +125,27 @@ index 4478a40e31a5bb5615b786e1bd2555e417a77fd2..a20ec84cf5e40ef9377870dbe3ffb397
          bindViewHolder(holder)
      }
 diff --git a/app/src/main/kotlin/org/fossify/filemanager/adapters/ItemsAdapter.kt b/app/src/main/kotlin/org/fossify/filemanager/adapters/ItemsAdapter.kt
-index 90b471f4b90fadb2c15b719caa2091b78c7d6a7c..8ae0c2c91c0e9d076127c4cfaf0f6cd84a482a65 100644
+index 90b471f4b90fadb2c15b719caa2091b78c7d6a7c..8c2698bdd0b42247da83df81161372871071d890 100644
 --- a/app/src/main/kotlin/org/fossify/filemanager/adapters/ItemsAdapter.kt
 +++ b/app/src/main/kotlin/org/fossify/filemanager/adapters/ItemsAdapter.kt
-@@ -1,5 +1,7 @@
+@@ -1,5 +1,6 @@
  package org.fossify.filemanager.adapters
  
 +import org.fossify.filemanager.helpers.applyMatteFileRow
-+import org.fossify.filemanager.helpers.refreshCheckBoxes
  import android.annotation.SuppressLint
  import android.content.Intent
  import android.content.pm.PackageManager
-@@ -89,6 +91,7 @@ import org.fossify.commons.models.FileDirItem
- import org.fossify.commons.models.RadioItem
- import org.fossify.commons.views.MyRecyclerView
- import org.fossify.filemanager.R
-+import org.fossify.filemanager.activities.MainActivity
- import org.fossify.filemanager.activities.SimpleActivity
- import org.fossify.filemanager.activities.SplashActivity
- import org.fossify.filemanager.databinding.ItemDirGridBinding
-@@ -183,6 +186,7 @@ class ItemsAdapter(
- 
-             checkHideBtnVisibility(this)
-         }
-+        (activity as? MainActivity)?.matteActions?.prepare(menu, getSelectedFileDirItems())
-     }
- 
-     override fun actionItemPressed(id: Int) {
-@@ -230,10 +234,14 @@ class ItemsAdapter(
-     override fun onActionModeCreated() {
-         swipeRefreshLayout?.isRefreshing = false
-         swipeRefreshLayout?.isEnabled = false
-+        refreshCheckBoxes(recyclerView)
-+        (activity as? MainActivity)?.matteActions?.show { actionItemPressed(it) }
-     }
- 
-     override fun onActionModeDestroyed() {
-         swipeRefreshLayout?.isEnabled = config.enablePullToRefresh
-+        refreshCheckBoxes(recyclerView)
-+        (activity as? MainActivity)?.matteActions?.hide()
-     }
- 
-     override fun getItemViewType(position: Int): Int {
-@@ -264,6 +272,9 @@ class ItemsAdapter(
+@@ -264,6 +265,9 @@ class ItemsAdapter(
                  binding = Binding.getByItemViewType(viewType, isListViewType).bind(itemView),
                  listItem = fileDirItem
              )
 +            if (isListViewType || fileDirItem.isSectionTitle) {
-+                itemView.applyMatteFileRow(fileDirItem, actModeCallback.isSelectable, selectedKeys.contains(fileDirItem.path.hashCode()))
++                itemView.applyMatteFileRow(fileDirItem)
 +            }
          }
          bindViewHolder(holder)
      }
-@@ -1097,7 +1108,7 @@ class ItemsAdapter(
+@@ -1097,7 +1101,7 @@ class ItemsAdapter(
                          .transform(CenterCrop(), RoundedCorners(10))
  
                      val itemToLoad = getImagePathToLoad(listItem.path)

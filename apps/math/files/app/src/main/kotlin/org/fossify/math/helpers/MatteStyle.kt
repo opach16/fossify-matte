@@ -1,5 +1,6 @@
 package org.fossify.math.helpers
 
+import android.content.Context
 import android.content.res.Configuration
 import android.text.TextUtils
 import android.util.TypedValue
@@ -8,6 +9,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.children
 import androidx.core.view.isVisible
@@ -15,11 +17,14 @@ import androidx.core.view.updateLayoutParams
 import androidx.core.widget.NestedScrollView
 import androidx.core.widget.TextViewCompat
 import androidx.core.widget.doAfterTextChanged
+import androidx.recyclerview.widget.LinearLayoutManager
+import com.google.android.material.appbar.MaterialToolbar
 import org.fossify.commons.extensions.beGone
 import org.fossify.commons.extensions.getProperPrimaryColor
 import org.fossify.commons.helpers.FontHelper
 import org.fossify.math.R
 import org.fossify.math.databinding.ActivityMainBinding
+import org.fossify.math.databinding.ActivityUnitConverterPickerBinding
 import org.fossify.math.databinding.ItemUnitTypeBinding
 import org.fossify.math.databinding.ViewConverterBinding
 import org.fossify.math.databinding.ViewUnitConverterBinding
@@ -32,6 +37,8 @@ import java.math.BigDecimal
  * The matte black look of this fork. Everything lives here, so that the upstream files
  * only need one-line calls and stay easy to rebase.
  */
+private const val CALCULATOR = 0
+private const val CONVERTER = 1
 private const val DIGIT_SIZE = 22f
 private const val HISTORY_SIZE = 17f
 private const val HISTORY_COUNT = 3
@@ -43,11 +50,8 @@ private const val RESULT_LINES = 3
 private const val RESULT_WIDTH_RATIO = 0.6f
 private const val KEY_SIDE_MARGIN = 2
 private const val KEY_TOP_MARGIN = 5
-private const val UNIT_HEIGHT = 46
 private const val VALUE_MIN_SIZE = 9
 private const val UNITS_WEIGHT = 5f
-private const val TILE_PADDING = 4
-private const val TILE_TEXT_SIZE = 12f
 
 /** The views are shared with the widget, so they are plain ones that ignore the font from the settings. */
 fun View.applyMatteFont() {
@@ -89,20 +93,12 @@ fun ActivityMainBinding.applyMatteStyle() {
     val formula = formula ?: return
     val result = result ?: return
     val context = root.context
-    mainToolbar.applyGlassTitle("")
-    if (mainToolbar.findViewById<View>(R.id.matte_tabs) == null) {
-        val names = listOf(R.string.matte_counting, R.string.matte_converter).map { context.getString(it) }
-        val tabs = GlassFilters(context, names) {
-            if (it == 1) mainToolbar.menu.performIdentifierAction(R.id.unit_converter, 0)
-        }
-        tabs.id = R.id.matte_tabs
-        mainToolbar.menu.findItem(R.id.unit_converter).isVisible = false
-        mainToolbar.setContentInsetsRelative(0, 0)
-        mainToolbar.addView(tabs)
-    }
-
     if (formula.parent == holder) {
-        holder.addMatteDisplay(formula, result) { mainToolbar.menu.performIdentifierAction(R.id.history, 0) }
+        holder.addMatteDisplay(formula, result) { frame ->
+            frame.setTabs(context.mathTabs(CALCULATOR) { mainToolbar.menu.performIdentifierAction(R.id.unit_converter, 0) })
+            mainToolbar.menu.findItem(R.id.unit_converter).isVisible = false
+            frame.takeToolbar(mainToolbar, listOf(R.id.history to context.getString(R.string.history)), onBack = null)
+        }
     }
 
     arrayOf(btn0, btn1, btn2, btn3, btn4, btn5, btn6, btn7, btn8, btn9, btnDecimal)
@@ -117,8 +113,14 @@ fun ActivityMainBinding.applyMatteStyle() {
     result.typeface = context.glassFont(isBold = true)
 }
 
+/** The converter is a screen of its own, so a tap at the other tab opens or closes it. */
+private fun Context.mathTabs(current: Int, openOther: () -> Unit) =
+    GlassFilters(this, listOf(R.string.matte_counting, R.string.matte_converter).map(::getString)) {
+        if (it != current) openOther()
+    }.apply { select(current) }
+
 /** The last calculations continue into the current one, that is a single line. */
-private fun ViewGroup.addMatteDisplay(formula: TextView, result: TextView, openHistory: () -> Unit) {
+private fun ViewGroup.addMatteDisplay(formula: TextView, result: TextView, setupFrame: (GlassFrame) -> Unit) {
     val lines = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.BOTTOM
@@ -146,9 +148,7 @@ private fun ViewGroup.addMatteDisplay(formula: TextView, result: TextView, openH
     current.addView(result, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     val frame = GlassFrame(context).apply {
         setContent(display)
-        title.text = context.getString(R.string.app_launcher_name)
-        subtitle.text = context.getString(org.fossify.math.R.string.history).lowercase()
-        subtitle.setOnClickListener { openHistory() }
+        setupFrame(this)
     }
     addView(frame, 0, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
     val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -189,42 +189,44 @@ private fun LinearLayout.showMatteHistory(history: List<History>, formula: TextV
     }
 }
 
-/** The longest names have to fit in the tiles with the wider font too. */
-fun ItemUnitTypeBinding.applyMatteStyle() {
-    root.applyMatteFont()
-    val side = root.context.dp(TILE_PADDING)
-    unitBackground.background = root.context.glassKeyBackground(GlassKey.NORMAL)
-    unitBackground.setPadding(side, unitBackground.paddingTop, side, unitBackground.paddingBottom)
-    unitLabel.textSize = TILE_TEXT_SIZE
+/** The list of the units instead of tiles with icons. */
+fun ActivityUnitConverterPickerBinding.setupMatteGlass(activity: AppCompatActivity) {
+    unitTypesGrid.layoutManager = LinearLayoutManager(activity)
+    unitTypesGrid.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+        marginStart = 0
+        marginEnd = 0
+    }
+    val frame = unitConverterPickerCoordinator.addGlassSheet(unitTypesGrid).frame
+    frame.setTabs(activity.mathTabs(CONVERTER) { activity.finish() })
+    frame.takeToolbar(unitConverterPickerToolbar)
 }
 
-fun ViewUnitConverterBinding.applyMatteStyle() {
+fun ItemUnitTypeBinding.applyMatteStyle() {
+    unitBackground.applyGlassRow(GLASS_ROW)
+    unitBackground.updateLayoutParams<ViewGroup.LayoutParams> { height = unitBackground.context.dp(GLASS_ROW) }
+    unitBackground.gravity = Gravity.CENTER_VERTICAL
+    unitImage.beGone()
+    unitLabel.updateLayoutParams<LinearLayout.LayoutParams> { width = ViewGroup.LayoutParams.MATCH_PARENT }
+    unitLabel.textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+    unitLabel.applyGlassText(ROW_NAME_SIZE, R.color.glass_bright)
+}
+
+fun ViewUnitConverterBinding.applyMatteStyle(toolbar: MaterialToolbar) {
     val context = converterHolder.context
     arrayOf(btn0, btn1, btn2, btn3, btn4, btn5, btn6, btn7, btn8, btn9, btnDecimal)
         .forEach { it.applyMatteKey(GlassKey.NORMAL) }
     arrayOf(btnClear, btnPlusMinus).forEach { it.applyMatteKey(GlassKey.ACTION) }
 
-    if (converterHolder.findViewById<View>(R.id.matte_swap) == null) {
-        val swap = GlassButton(context)
-        swap.id = R.id.matte_swap
-        swap.setOnClickListener { viewConverter.root.switch() }
-        converterHolder.addView(swap, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        val units = viewConverter.root
-        converterHolder.removeView(units)
-        val frame = GlassFrame(context)
-        frame.setContent(units)
-        converterHolder.addView(frame, 0, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        converterHolder.splitHeight(frame, UNITS_WEIGHT)
-        swap.updateLayoutParams<LinearLayout.LayoutParams> {
-            weight = 0f
-            height = context.dp(KEY_HEIGHT)
-            val side = context.dp(KEY_SIDE_MARGIN + 5)
-            setMargins(side, context.dp(KEY_TOP_MARGIN), side, 0)
-        }
-    }
-    // the activity changes the colors of all the texts at every resume
-    converterHolder.findViewById<GlassButton>(R.id.matte_swap)
-        .set(context.getString(R.string.matte_swap), R.drawable.ic_swap_vertical_vector, GlassKey.PRIMARY)
+    val units = viewConverter.root
+    // only once, this is called at every resume
+    if (units.parent != converterHolder) return
+    converterHolder.removeView(units)
+    val frame = GlassFrame(context)
+    frame.setContent(units)
+    frame.addAction(context.getString(R.string.matte_swap)) { units.switch() }
+    frame.takeToolbar(toolbar)
+    converterHolder.addView(frame, 0, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+    converterHolder.splitHeight(frame, UNITS_WEIGHT)
 }
 
 fun ViewConverterBinding.applyMatteStyle() {
@@ -240,7 +242,7 @@ fun ViewConverterBinding.applyMatteStyle() {
 private fun ConstraintLayout.applyMatteUnit(name: TextView, value: TextView, isSource: Boolean) {
     updateLayoutParams<LinearLayout.LayoutParams> {
         width = ViewGroup.LayoutParams.MATCH_PARENT
-        height = context.dp(UNIT_HEIGHT)
+        height = context.dp(GLASS_ROW)
         weight = 0f
         setMargins(0, 0, 0, 0)
     }
@@ -308,7 +310,7 @@ fun ViewConverterBinding.showMatteUnits(
 private fun ViewConverterBinding.createMatteUnitRow() = LinearLayout(root.context).apply {
     val side = context.dp(DISPLAY_SIDE)
     gravity = Gravity.CENTER_VERTICAL
-    minimumHeight = context.dp(UNIT_HEIGHT)
+    minimumHeight = context.dp(GLASS_ROW)
     setPadding(side, 0, side, 0)
     background = context.getDrawable(org.fossify.commons.R.drawable.ripple_background)
     repeat(2) { index ->

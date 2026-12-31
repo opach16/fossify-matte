@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle.kts b/app/build.gradle.kts
-index fed91b1d1c1cc42eaefd4e46350fe606b86b3e40..b0cd92859e85841fc34e88a8ce8bfe87fb9419a5 100644
+index fed91b1d1c1cc42eaefd4e46350fe606b86b3e40..0ab30c073aef54a08a9b74cbf80c9387ca8ac178 100644
 --- a/app/build.gradle.kts
 +++ b/app/build.gradle.kts
 @@ -32,7 +32,7 @@ android {
@@ -11,6 +11,15 @@ index fed91b1d1c1cc42eaefd4e46350fe606b86b3e40..b0cd92859e85841fc34e88a8ce8bfe87
          minSdk = project.libs.versions.app.build.minimumSDK.get().toInt()
          targetSdk = project.libs.versions.app.build.targetSDK.get().toInt()
          versionName = project.property("VERSION_NAME").toString()
+@@ -106,7 +106,7 @@ android {
+ 
+     androidResources {
+         @Suppress("UnstableApiUsage")
+-        generateLocaleConfig = true
++        localeFilters += "en"
+     }
+ 
+     tasks.withType<KotlinCompile> {
 diff --git a/app/src/main/kotlin/org/fossify/messages/App.kt b/app/src/main/kotlin/org/fossify/messages/App.kt
 index d069ccb704f96143924ecc537b171ad7bba4bda4..1e13d72a131f033a7cfa7593f3886065da904a7b 100644
 --- a/app/src/main/kotlin/org/fossify/messages/App.kt
@@ -31,16 +40,38 @@ index d069ccb704f96143924ecc537b171ad7bba4bda4..1e13d72a131f033a7cfa7593f3886065
          super.onCreate()
          if (hasPermission(PERMISSION_READ_CONTACTS)) {
              listOf(
+diff --git a/app/src/main/kotlin/org/fossify/messages/activities/ArchivedConversationsActivity.kt b/app/src/main/kotlin/org/fossify/messages/activities/ArchivedConversationsActivity.kt
+index 34f6fb7bd447cbba507092dcce9c6582f341469a..92cab3e447186131df3323d4d85abb4650ee22ca 100644
+--- a/app/src/main/kotlin/org/fossify/messages/activities/ArchivedConversationsActivity.kt
++++ b/app/src/main/kotlin/org/fossify/messages/activities/ArchivedConversationsActivity.kt
+@@ -21,6 +21,7 @@ import org.fossify.messages.extensions.conversationsDB
+ import org.fossify.messages.extensions.removeAllArchivedConversations
+ import org.fossify.messages.helpers.THREAD_ID
+ import org.fossify.messages.helpers.THREAD_TITLE
++import org.fossify.messages.helpers.setupMatteGlass
+ import org.fossify.messages.models.Conversation
+ import org.fossify.messages.models.Events
+ import org.greenrobot.eventbus.EventBus
+@@ -37,7 +38,8 @@ class ArchivedConversationsActivity : SimpleActivity() {
+         setContentView(binding.root)
+         setupOptionsMenu()
+ 
+-        setupEdgeToEdge(padBottomImeAndSystem = listOf(binding.conversationsList))
++        setupEdgeToEdge()
++        binding.setupMatteGlass(this)
+         setupMaterialScrollListener(
+             scrollingView = binding.conversationsList,
+             topAppBar = binding.archiveAppbar
 diff --git a/app/src/main/kotlin/org/fossify/messages/activities/MainActivity.kt b/app/src/main/kotlin/org/fossify/messages/activities/MainActivity.kt
-index ed15683b79c8a9ed811c2717ffb7a01754d83f44..6a35b2ad8011462340aa26425d6850b7f6565993 100644
+index ed15683b79c8a9ed811c2717ffb7a01754d83f44..427dea861997d258e5a432e7c43b7c3370df160a 100644
 --- a/app/src/main/kotlin/org/fossify/messages/activities/MainActivity.kt
 +++ b/app/src/main/kotlin/org/fossify/messages/activities/MainActivity.kt
 @@ -66,6 +66,9 @@ import org.fossify.messages.extensions.messagesDB
  import org.fossify.messages.helpers.SEARCHED_MESSAGE_ID
  import org.fossify.messages.helpers.THREAD_ID
  import org.fossify.messages.helpers.THREAD_TITLE
-+import org.fossify.messages.helpers.applyMatteSearchBackground
 +import org.fossify.messages.helpers.applyMatteStyle
++import org.fossify.messages.helpers.restoreMatteColors
 +import org.fossify.messages.helpers.setupMatteGlass
  import org.fossify.messages.models.Conversation
  import org.fossify.messages.models.Events
@@ -51,7 +82,7 @@ index ed15683b79c8a9ed811c2717ffb7a01754d83f44..6a35b2ad8011462340aa26425d6850b7
  
 -        setupEdgeToEdge(padBottomImeAndSystem = listOf(binding.conversationsList))
 +        setupEdgeToEdge()
-+        binding.setupMatteGlass()
++        binding.setupMatteGlass(this)
  
          checkAndDeleteOldRecycleBinMessages()
          clearAllMessagesIfNeeded {
@@ -60,7 +91,7 @@ index ed15683b79c8a9ed811c2717ffb7a01754d83f44..6a35b2ad8011462340aa26425d6850b7
  
          updateTextColors(binding.mainCoordinator)
 -        binding.searchHolder.setBackgroundColor(getProperBackgroundColor())
-+        binding.applyMatteSearchBackground()
++        binding.restoreMatteColors()
  
          val properPrimaryColor = getProperPrimaryColor()
          binding.noConversationsPlaceholder2.setTextColor(properPrimaryColor)
@@ -80,8 +111,30 @@ index ed15683b79c8a9ed811c2717ffb7a01754d83f44..6a35b2ad8011462340aa26425d6850b7
      }
  
      private fun loadMessages() {
+diff --git a/app/src/main/kotlin/org/fossify/messages/activities/RecycleBinConversationsActivity.kt b/app/src/main/kotlin/org/fossify/messages/activities/RecycleBinConversationsActivity.kt
+index d6407e47e54addbeb0ce0386e0595ee244269550..0a86c45dff542fa995e908a88308d985b17f2a29 100644
+--- a/app/src/main/kotlin/org/fossify/messages/activities/RecycleBinConversationsActivity.kt
++++ b/app/src/main/kotlin/org/fossify/messages/activities/RecycleBinConversationsActivity.kt
+@@ -20,6 +20,7 @@ import org.fossify.messages.extensions.emptyMessagesRecycleBin
+ import org.fossify.messages.helpers.IS_RECYCLE_BIN
+ import org.fossify.messages.helpers.THREAD_ID
+ import org.fossify.messages.helpers.THREAD_TITLE
++import org.fossify.messages.helpers.setupMatteGlass
+ import org.fossify.messages.models.Conversation
+ import org.fossify.messages.models.Events
+ import org.greenrobot.eventbus.EventBus
+@@ -36,7 +37,8 @@ class RecycleBinConversationsActivity : SimpleActivity() {
+         setContentView(binding.root)
+         setupOptionsMenu()
+ 
+-        setupEdgeToEdge(padBottomImeAndSystem = listOf(binding.conversationsList))
++        setupEdgeToEdge()
++        binding.setupMatteGlass(this)
+         setupMaterialScrollListener(
+             scrollingView = binding.conversationsList,
+             topAppBar = binding.recycleBinAppbar
 diff --git a/app/src/main/kotlin/org/fossify/messages/activities/ThreadActivity.kt b/app/src/main/kotlin/org/fossify/messages/activities/ThreadActivity.kt
-index 371896e4d8c730fc30bdfe36d7b024f789fd7a20..982d758f516196750490bf3c53289446daea9e26 100644
+index 371896e4d8c730fc30bdfe36d7b024f789fd7a20..55aa1d093087335800828af607ebdb2106cfb44b 100644
 --- a/app/src/main/kotlin/org/fossify/messages/activities/ThreadActivity.kt
 +++ b/app/src/main/kotlin/org/fossify/messages/activities/ThreadActivity.kt
 @@ -55,6 +55,7 @@ import org.fossify.commons.dialogs.PermissionRequiredDialog
@@ -106,7 +159,7 @@ index 371896e4d8c730fc30bdfe36d7b024f789fd7a20..982d758f516196750490bf3c53289446
  
          val bottomBarColor = getBottomBarColor()
 -        binding.messageHolder.root.setBackgroundColor(bottomBarColor)
-+        binding.applyMatteStyle()
++        binding.applyMatteStyle(this)
 +        binding.messageHolder.applyMatteStyle()
          binding.shortCodeHolder.root.setBackgroundColor(bottomBarColor)
      }
@@ -140,6 +193,21 @@ index 371896e4d8c730fc30bdfe36d7b024f789fd7a20..982d758f516196750490bf3c53289446
      }
  
      @SuppressLint("MissingPermission")
+@@ -1913,11 +1918,11 @@ class ThreadActivity : SimpleActivity() {
+     private fun updateMessageType() {
+         val text = binding.messageHolder.threadTypeMessage.text.toString()
+         val stringId = if (isMmsMessage(text)) {
+-            R.string.mms
++            R.string.matte_send_mms
+         } else {
+-            R.string.sms
++            R.string.matte_send
+         }
+-        binding.messageHolder.threadSendMessage.setText(stringId)
++        binding.messageHolder.threadSendMessage.text = getString(stringId).lowercase()
+     }
+ 
+     private fun showScheduledMessageInfo(message: Message) {
 @@ -2037,7 +2042,7 @@ class ThreadActivity : SimpleActivity() {
              R.drawable.ic_send_vector
          }

@@ -5,7 +5,7 @@
     <string name="matte_search_hint">name or number</string>
     <string name="matte_phone">Phone</string>
     <string name="matte_dial">Call</string>
-    <string name="matte_erase">Delete digit</string>
+    <string name="matte_erase">Erase</string>
     <string name="matte_incoming">incoming</string>
     <string name="matte_outgoing">outgoing</string>
     <string name="matte_missed">missed</string>
@@ -26,11 +26,10 @@
         <item quantity="one">%d time</item>
         <item quantity="other">%d times</item>
     </plurals>
-    <plurals name="matte_missed_today">
-        <item quantity="one">%d missed today</item>
-        <item quantity="other">%d missed today</item>
-    </plurals>
-    <string name="matte_hide_keys">Hide the keys</string>
+    <string name="matte_hide_keys">Hide</string>
     <item name="matte_keypad" type="id" />
     <string name="matte_keypad">Keypad</string>
+    <string name="matte_message">Message</string>
+    <string name="matte_details">Details</string>
+    <string name="matte_delete">Delete</string>
 </resources>

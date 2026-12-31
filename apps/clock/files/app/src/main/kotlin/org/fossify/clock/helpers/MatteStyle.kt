@@ -9,7 +9,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.RelativeLayout
 import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
@@ -34,31 +36,31 @@ import org.fossify.commons.extensions.getProperPrimaryColor
  * The matte black look of this fork. Everything lives here, so that the upstream files
  * only need one-line calls and stay easy to rebase.
  */
-private const val ROW_HEIGHT = 60
-private const val LAP_HEIGHT = 44
 private const val SIDE = 13
 private const val CURRENT_SIZE = 22f
 private const val RINGING_TIME_SIZE = 64f
 
-/** Replaces the floating buttons, every page has its own keys in the glass. */
-fun ActivityMainBinding.applyMatteStyle() {
+/** The tabs are in the line of the frame. Instead of the floating buttons every page has its own keys below it. */
+fun ActivityMainBinding.applyMatteStyle(activity: AppCompatActivity) {
     val context = root.context
-    mainToolbar.applyGlassTitle("")
-    mainTabsHolder.applyGlassTabs()
-    (mainTabsHolder.parent as ViewGroup).removeView(mainTabsHolder)
-    mainToolbar.setContentInsetsRelative(0, 0)
-    mainToolbar.addView(mainTabsHolder)
     val sheet = mainHolder.addGlassSheet(viewPager)
-    sheet.id = R.id.matte_sheet
-    sheet.frame.title.text = context.getString(R.string.clock)
+    (mainTabsHolder.parent as ViewGroup).removeView(mainTabsHolder)
+    sheet.frame.setTabs(mainTabsHolder)
+    mainTabsHolder.applyGlassTabs()
+    sheet.frame.takeToolbar(mainToolbar, onBack = null)
+    val pageKeys = FrameLayout(context)
+    sheet.addView(pageKeys, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    val delete = GlassVerb(R.id.cab_delete, context.getString(R.string.matte_delete), GlassKey.DELETE)
+    sheet.addSelection(activity, pageKeys, listOf(listOf(delete)))
 
     fun showPage(position: Int) {
-        sheet.removeAllViews()
+        // the selected rows belong to the previous page
+        pageKeys.removeAllViews()
         when (position) {
-            TAB_CLOCK_INDEX -> sheet.addFabKey(viewPager, R.id.clock_fab, context.getString(R.string.matte_new_time_zone))
-            TAB_ALARM_INDEX -> sheet.addFabKey(viewPager, R.id.alarm_fab, context.getString(R.string.matte_new_alarm))
-            TAB_TIMER_INDEX -> sheet.addFabKey(viewPager, R.id.timer_add, context.getString(R.string.new_timer))
-            TAB_STOPWATCH_INDEX -> sheet.showStopwatchKeys(viewPager)
+            TAB_CLOCK_INDEX -> pageKeys.addFabKey(sheet, viewPager, R.id.clock_fab, context.getString(R.string.matte_new_time_zone))
+            TAB_ALARM_INDEX -> pageKeys.addFabKey(sheet, viewPager, R.id.alarm_fab, context.getString(R.string.matte_new_alarm))
+            TAB_TIMER_INDEX -> pageKeys.addFabKey(sheet, viewPager, R.id.timer_add, context.getString(R.string.new_timer))
+            TAB_STOPWATCH_INDEX -> pageKeys.showStopwatchKeys(sheet, viewPager)
         }
     }
 
@@ -87,42 +89,37 @@ fun ActivityMainBinding.applyMatteStyle() {
     })
 }
 
-private fun GlassSheet.addFabKey(pager: View, fabId: Int, text: String) {
-    val key = GlassButton(context).set(text, 0, GlassKey.PRIMARY)
-    key.setOnClickListener { pager.findViewById<View>(fabId)?.performClick() }
-    addKeyRow(key to 1f, height = KEY_HEIGHT_BIG)
+private fun ViewGroup.addPageKeys(sheet: GlassSheet): GlassVerbs = sheet.addWords().also {
+    val params = it.layoutParams
+    sheet.removeView(it)
+    addView(it, params)
 }
 
-private fun GlassSheet.showStopwatchKeys(pager: View) {
+private fun ViewGroup.addFabKey(sheet: GlassSheet, pager: View, fabId: Int, text: String) {
+    addPageKeys(sheet).add(text, GlassKey.PRIMARY) { pager.findViewById<View>(fabId)?.performClick() }
+}
+
+private fun ViewGroup.showStopwatchKeys(sheet: GlassSheet, pager: View) {
+    val keys = addPageKeys(sheet)
+    fun key(textId: Int, look: GlassKey, viewId: Int) =
+        keys.add(context.getString(textId), look) { pager.findViewById<View>(viewId)?.performClick() }
+
     val state = Stopwatch.state
-    fun key(textId: Int, iconId: Int, look: GlassKey, viewId: Int) =
-        GlassButton(context).set(context.getString(textId), iconId, look).apply {
-            setOnClickListener { pager.findViewById<View>(viewId)?.performClick() }
-        }
-
+    if (state != Stopwatch.State.STOPPED) key(R.string.matte_reset, GlassKey.NORMAL, R.id.stopwatch_reset)
+    if (state == Stopwatch.State.RUNNING) key(R.string.lap, GlassKey.NORMAL, R.id.stopwatch_lap)
     val toggle = when (state) {
-        Stopwatch.State.RUNNING -> key(R.string.matte_pause, org.fossify.commons.R.drawable.ic_pause_vector, GlassKey.PRIMARY, R.id.stopwatch_play_pause)
-        Stopwatch.State.PAUSED -> key(R.string.matte_resume, org.fossify.commons.R.drawable.ic_play_vector, GlassKey.PRIMARY, R.id.stopwatch_play_pause)
-        else -> key(R.string.matte_start, org.fossify.commons.R.drawable.ic_play_vector, GlassKey.PRIMARY, R.id.stopwatch_play_pause)
+        Stopwatch.State.RUNNING -> R.string.matte_pause
+        Stopwatch.State.PAUSED -> R.string.matte_resume
+        else -> R.string.matte_start
     }
-    val reset = key(R.string.matte_reset, org.fossify.commons.R.drawable.ic_restart_alt_vector, GlassKey.NORMAL, R.id.stopwatch_reset)
-    when (state) {
-        Stopwatch.State.RUNNING -> {
-            val lap = key(R.string.lap, R.drawable.ic_stopwatch_vector, GlassKey.NORMAL, R.id.stopwatch_lap)
-            addKeyRow(reset to 1f, lap to 1f, height = KEY_HEIGHT)
-            addKeyRow(toggle to 1f, height = KEY_HEIGHT_BIG)
-        }
-
-        Stopwatch.State.PAUSED -> addKeyRow(reset to 1f, toggle to 1.5f, height = KEY_HEIGHT_BIG)
-        else -> addKeyRow(toggle to 1f, height = KEY_HEIGHT_BIG)
-    }
+    key(toggle, GlassKey.PRIMARY, R.id.stopwatch_play_pause)
 }
 
-/** The time is a row like the time zones below it, the next alarm is in the line of the frame. */
+/** The time is a row like the time zones below it, the next alarm is below it. */
 fun FragmentClockBinding.applyMatteStyle() {
     val context = root.context
     val side = context.dp(SIDE)
-    arrayOf<TextView>(clockTime, clockDate).forEach {
+    arrayOf<TextView>(clockTime, clockDate, clockAlarm).forEach {
         it.gravity = android.view.Gravity.START
         it.updateLayoutParams<ViewGroup.MarginLayoutParams> { setMargins(side, 0, side, 0) }
         it.includeFontPadding = false
@@ -131,12 +128,17 @@ fun FragmentClockBinding.applyMatteStyle() {
     clockTime.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = context.dp(14) }
     clockDate.applyGlassText(ROW_INFO_SIZE, R.color.glass_muted)
     clockDate.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = context.dp(4) }
-    clockAlarm.updateLayoutParams<ViewGroup.MarginLayoutParams> { height = 0 }
+    clockAlarm.applyGlassText(ROW_INFO_SIZE, R.color.glass_muted)
+    clockAlarm.updateLayoutParams<RelativeLayout.LayoutParams> {
+        removeRule(RelativeLayout.CENTER_HORIZONTAL)
+        topMargin = context.dp(4)
+    }
     timeZonesList.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = context.dp(10) }
     clockAlarm.doAfterTextChanged { text ->
-        val alarm = text?.toString().orEmpty()
-        root.rootView.findViewById<GlassSheet>(R.id.matte_sheet)?.frame?.subtitle?.text =
-            if (alarm.isEmpty()) "" else context.getString(R.string.matte_next_alarm, alarm)
+        // without the icon it has to say what it is
+        clockAlarm.setCompoundDrawables(null, null, null, null)
+        val label = context.getString(R.string.matte_next_alarm, "")
+        if (!text.isNullOrEmpty() && !text.startsWith(label)) text.insert(0, label)
     }
 }
 
@@ -184,7 +186,7 @@ private fun Context.iconColor(isActive: Boolean) = if (isActive) getProperPrimar
 @Suppress("UNUSED_PARAMETER")
 fun ItemAlarmBinding.applyMatteStyle(position: Int, count: Int) {
     val context = root.context
-    root.applyGlassRow(ROW_HEIGHT)
+    root.applyGlassRow(GLASS_ROW_DOUBLE)
     val start = context.dp(ROW_TEXT_START)
     alarmTime.applyGlassText(ROW_NAME_SIZE, if (alarmSwitch.isChecked) R.color.glass_bright else R.color.glass_text)
     alarmTime.placeName(start, alarmSwitch.id, hasInfo = true, infoId = alarmDays.id)
@@ -193,6 +195,7 @@ fun ItemAlarmBinding.applyMatteStyle(position: Int, count: Int) {
         alarmLabel.beGone()
     }
     alarmDays.applyGlassText(ROW_INFO_SIZE, R.color.glass_muted)
+    alarmDays.setTextColor(context.glassMutedInRow())
     alarmDays.placeInfo(start, alarmTime.id)
     alarmSwitch.applyGlassShape()
     alarmSwitch.setPadding(0, 0, 0, 0)
@@ -204,7 +207,7 @@ fun ItemTimerBinding.applyMatteStyle(timer: Timer, position: Int, count: Int) {
     val context = root.context
     val state = timer.state
     val isActive = state is TimerState.Running || state is TimerState.Paused
-    root.applyGlassRow(ROW_HEIGHT)
+    root.applyGlassRow(GLASS_ROW_DOUBLE)
     val start = context.dp(ICON_TEXT_START)
 
     val touch = context.dp(44)
@@ -296,7 +299,7 @@ class ProgressLine(context: Context) : View(context) {
 
 @Suppress("UNUSED_PARAMETER")
 fun ItemLapBinding.applyMatteStyle(position: Int, count: Int) {
-    root.applyGlassRow(LAP_HEIGHT)
+    root.applyGlassRow(GLASS_ROW)
     arrayOf<TextView>(lapOrder, lapLapTime, lapTotalTime).forEach {
         it.setTextSize(TypedValue.COMPLEX_UNIT_SP, ROW_NAME_SIZE)
         it.updateLayoutParams<ConstraintLayout.LayoutParams> { bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID }
@@ -306,7 +309,7 @@ fun ItemLapBinding.applyMatteStyle(position: Int, count: Int) {
 @Suppress("UNUSED_PARAMETER")
 fun ItemTimeZoneBinding.applyMatteStyle(position: Int, count: Int) {
     val context = root.context
-    root.applyGlassRow(ROW_HEIGHT)
+    root.applyGlassRow(GLASS_ROW_DOUBLE)
     timeZoneHolder.updateLayoutParams<FrameLayout.LayoutParams> {
         height = ViewGroup.LayoutParams.WRAP_CONTENT
         gravity = android.view.Gravity.CENTER_VERTICAL

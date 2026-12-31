@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle.kts b/app/build.gradle.kts
-index 15989d576abcae3d7fa40a410a5b2447aec35016..943a1e3c8538703343ad2ab2c9332a361cfe2057 100644
+index 15989d576abcae3d7fa40a410a5b2447aec35016..1ccf390ba601741ec97906f1291c53a7a08f507c 100644
 --- a/app/build.gradle.kts
 +++ b/app/build.gradle.kts
 @@ -25,9 +25,10 @@ fun hasSigningVars(): Boolean {
@@ -14,6 +14,15 @@ index 15989d576abcae3d7fa40a410a5b2447aec35016..943a1e3c8538703343ad2ab2c9332a36
          minSdk = project.libs.versions.app.build.minimumSDK.get().toInt()
          targetSdk = project.libs.versions.app.build.targetSDK.get().toInt()
          versionName = project.property("VERSION_NAME").toString()
+@@ -103,7 +104,7 @@ android {
+ 
+     androidResources {
+         @Suppress("UnstableApiUsage")
+-        generateLocaleConfig = true
++        localeFilters += "en"
+     }
+ 
+     tasks.withType<KotlinCompile> {
 diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
 index a13d169a1281f493ebcc84b1535c03db1e05a5cd..da5cb16a3a7594debb802c76760e9daee8e35f3f 100644
 --- a/app/src/main/AndroidManifest.xml
@@ -36,8 +45,41 @@ index a13d169a1281f493ebcc84b1535c03db1e05a5cd..da5cb16a3a7594debb802c76760e9dae
              android:exported="true" />
  
          <activity-alias
+diff --git a/app/src/main/kotlin/org/fossify/contacts/activities/EditContactActivity.kt b/app/src/main/kotlin/org/fossify/contacts/activities/EditContactActivity.kt
+index 843a1dc8a434ec2092e6e85f8e8db2b481903a4d..27678999b0cd352abe87543d813af70808cd3f44 100644
+--- a/app/src/main/kotlin/org/fossify/contacts/activities/EditContactActivity.kt
++++ b/app/src/main/kotlin/org/fossify/contacts/activities/EditContactActivity.kt
+@@ -129,6 +129,7 @@ import org.fossify.contacts.helpers.ADD_NEW_CONTACT_NUMBER
+ import org.fossify.contacts.helpers.IS_FROM_SIMPLE_CONTACTS
+ import org.fossify.contacts.helpers.KEY_EMAIL
+ import org.fossify.contacts.helpers.KEY_NAME
++import org.fossify.contacts.helpers.setupMatteGlass
+ import java.util.LinkedList
+ import java.util.Locale
+ 
+@@ -169,10 +170,9 @@ class EditContactActivity : ContactActivity() {
+             return
+         }
+ 
+-        setupEdgeToEdge(
+-            padBottomImeAndSystem = listOf(binding.contactScrollview)
+-        )
++        setupEdgeToEdge()
+         setupMenu()
++        binding.setupMatteGlass(isNew = intent.getIntExtra(CONTACT_ID, 0) == 0)
+ 
+         val action = intent.action
+         isThirdPartyIntent = action == Intent.ACTION_EDIT || action == Intent.ACTION_INSERT || action == ADD_NEW_CONTACT_NUMBER
+@@ -367,6 +367,7 @@ class EditContactActivity : ContactActivity() {
+         numberViewToColor?.setTextColor(properPrimaryColor)
+         emailViewToColor?.setTextColor(properPrimaryColor)
+         wasActivityInitialized = true
++        binding.setupMatteGlass(isNew = contact?.id == 0)
+ 
+         binding.contactToolbar.menu.apply {
+             findItem(R.id.delete).isVisible = contact?.id != 0
 diff --git a/app/src/main/kotlin/org/fossify/contacts/activities/GroupContactsActivity.kt b/app/src/main/kotlin/org/fossify/contacts/activities/GroupContactsActivity.kt
-index 591ceedb927e6767326fee51b4053490977a7512..9ef254c5aeb48aa343e2e23ab0f01360aea06f70 100644
+index 591ceedb927e6767326fee51b4053490977a7512..de8e4700248f3a6875687f31e0e4cc2087598de5 100644
 --- a/app/src/main/kotlin/org/fossify/contacts/activities/GroupContactsActivity.kt
 +++ b/app/src/main/kotlin/org/fossify/contacts/activities/GroupContactsActivity.kt
 @@ -18,6 +18,7 @@ import org.fossify.contacts.databinding.ActivityGroupContactsBinding
@@ -56,12 +98,12 @@ index 591ceedb927e6767326fee51b4053490977a7512..9ef254c5aeb48aa343e2e23ab0f01360
 -            padBottomImeAndSystem = listOf(binding.groupContactsList)
 -        )
 +        setupEdgeToEdge()
-+        binding.setupMatteGlass()
++        binding.setupMatteGlass(this)
          setupMaterialScrollListener(binding.groupContactsList, binding.groupContactsAppbar)
  
          group = intent.extras?.getSerializable(GROUP) as Group
 diff --git a/app/src/main/kotlin/org/fossify/contacts/activities/InsertOrEditContactActivity.kt b/app/src/main/kotlin/org/fossify/contacts/activities/InsertOrEditContactActivity.kt
-index e634a3e88744d31bc71752a141de314337fa8ef2..79365fbbf5aa16c06b77a72273bd108c772e6b7b 100644
+index e634a3e88744d31bc71752a141de314337fa8ef2..aefd4b4fa81fd4e64473d0ae2598cea6eb460a61 100644
 --- a/app/src/main/kotlin/org/fossify/contacts/activities/InsertOrEditContactActivity.kt
 +++ b/app/src/main/kotlin/org/fossify/contacts/activities/InsertOrEditContactActivity.kt
 @@ -13,6 +13,9 @@ import org.fossify.commons.databinding.BottomTablayoutItemBinding
@@ -82,7 +124,7 @@ index e634a3e88744d31bc71752a141de314337fa8ef2..79365fbbf5aa16c06b77a72273bd108c
 -            padBottomImeAndSystem = listOf(binding.insertEditTabsHolder),
 -        )
 +        setupEdgeToEdge()
-+        binding.setupMatteGlass()
++        binding.setupMatteGlass(this)
  
          if (isSelectContactIntent) {
              specialMimeType = when (intent.data) {
@@ -95,7 +137,7 @@ index e634a3e88744d31bc71752a141de314337fa8ef2..79365fbbf5aa16c06b77a72273bd108c
  
      override fun onActivityResult(requestCode: Int, resultCode: Int, resultData: Intent?) {
 diff --git a/app/src/main/kotlin/org/fossify/contacts/activities/MainActivity.kt b/app/src/main/kotlin/org/fossify/contacts/activities/MainActivity.kt
-index d26b748f52c777b9c4314afeb4c07e7e91fc0d5d..0f87a6f786cbe9a6d6976bce7b4a5cd1a400591d 100644
+index d26b748f52c777b9c4314afeb4c07e7e91fc0d5d..b5f6da3e3bdd4daa27312772c6b05c1c35bf8a40 100644
 --- a/app/src/main/kotlin/org/fossify/contacts/activities/MainActivity.kt
 +++ b/app/src/main/kotlin/org/fossify/contacts/activities/MainActivity.kt
 @@ -9,7 +9,6 @@ import android.graphics.drawable.Icon
@@ -124,7 +166,7 @@ index d26b748f52c777b9c4314afeb4c07e7e91fc0d5d..0f87a6f786cbe9a6d6976bce7b4a5cd1
 -            padBottomImeAndSystem = listOf(binding.mainTabsHolder),
 -        )
 +        setupEdgeToEdge()
-+        binding.setupMatteGlass()
++        binding.setupMatteGlass(this)
          storeStateVariables()
          setupTabs()
          checkContactPermissions()

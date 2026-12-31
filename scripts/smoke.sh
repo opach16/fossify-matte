@@ -121,8 +121,8 @@ case $APP in
         ui; for b in btn_7 btn_multiply btn_8 btn_equals; do tap "$b"; done
         shot result; alive "działanie"
         ui; grep -q 'text="56"' "$T/u.xml" || die "7 × 8 nie dało 56"
-        tapt converter; sleep 2; shot units; alive "lista przeliczników"
-        ui; tap unit_background; sleep 2; ui; tap btn_5
+        tapt convert; sleep 2; shot units; alive "lista przeliczników"
+        ui; tapt Length; sleep 2; ui; tap btn_5
         shot converter; alive "przelicznik"
         ui; grep -q 'resource-id="[^"]*:id/top_unit_text"' "$T/u.xml" && grep -q 'text="5"[^>]*:id/top_unit_text"' "$T/u.xml" || die "przelicznik nie przyjął liczby" ;;
     filemanager)

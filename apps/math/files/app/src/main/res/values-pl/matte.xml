@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="matte_search_hint">szukaj</string>
-    <string name="matte_swap">Zamień jednostki</string>
-    <string name="matte_counting">liczenie</string>
-    <string name="matte_converter">przelicznik</string>
-</resources>

@@ -1,6 +1,5 @@
 package org.fossify.filemanager.adapters
 
-import org.fossify.filemanager.helpers.refreshCheckBoxes
 import android.graphics.drawable.Drawable
 import android.util.TypedValue
 import android.view.Menu
@@ -70,9 +69,9 @@ class ResourcesAdapter(
 
     override fun getItemKeyPosition(key: Int) = rows.indexOfFirst { it.key.hashCode() == key }
 
-    override fun onActionModeCreated() = refreshCheckBoxes(recyclerView)
+    override fun onActionModeCreated() {}
 
-    override fun onActionModeDestroyed() = refreshCheckBoxes(recyclerView)
+    override fun onActionModeDestroyed() {}
 
     override fun getItemCount() = rows.size
 
@@ -85,7 +84,7 @@ class ResourcesAdapter(
         holder.bindView(row, true, row.isSelectable) { itemView, _ ->
             setupView(ItemFileDirListBinding.bind(itemView), row)
             val label = if (row.document == null && rows.indexOfFirst { it.section == row.section } == position) row.section else ""
-            itemView.applyMatteResourceRow(row, label, actModeCallback.isSelectable, selectedKeys.contains(row.key.hashCode()))
+            itemView.applyMatteResourceRow(row, label)
         }
         bindViewHolder(holder)
     }

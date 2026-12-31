@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle.kts b/app/build.gradle.kts
-index ff571ef0aa7d0f406067f6c5abe792cbbf5eb2a1..02be339ab9432c88af2fdd056850f376152efb07 100644
+index ff571ef0aa7d0f406067f6c5abe792cbbf5eb2a1..1163db2c0521a8e23171fb401c6eee4d9e15de0e 100644
 --- a/app/build.gradle.kts
 +++ b/app/build.gradle.kts
 @@ -26,9 +26,10 @@ fun hasSigningVars(): Boolean {
@@ -14,6 +14,15 @@ index ff571ef0aa7d0f406067f6c5abe792cbbf5eb2a1..02be339ab9432c88af2fdd056850f376
          minSdk = project.libs.versions.app.build.minimumSDK.get().toInt()
          targetSdk = project.libs.versions.app.build.targetSDK.get().toInt()
          versionName = project.property("VERSION_NAME").toString()
+@@ -104,7 +105,7 @@ android {
+ 
+     androidResources {
+         @Suppress("UnstableApiUsage")
+-        generateLocaleConfig = true
++        localeFilters += "en"
+     }
+ 
+     tasks.withType<KotlinCompile> {
 diff --git a/app/src/main/kotlin/org/fossify/clock/App.kt b/app/src/main/kotlin/org/fossify/clock/App.kt
 index fc9a27e2e0213df36ec8ff221b5fa37f4d06d2d7..3a4cf67b6fb5421ddd7d4936839f33c126eebc90 100644
 --- a/app/src/main/kotlin/org/fossify/clock/App.kt
@@ -55,7 +64,7 @@ index 5dde6663506cc71fe941d63f6a65c3b5dcbbbefe..99985d8db091a794ec0bfe03ecf3619b
          EventBus.getDefault().register(this)
      }
 diff --git a/app/src/main/kotlin/org/fossify/clock/activities/MainActivity.kt b/app/src/main/kotlin/org/fossify/clock/activities/MainActivity.kt
-index 44d6a7bc1e9d34d2b91f92c784273ae62d20567b..33e9f2d8fe2a113effeb0aa551bed6a3b99d7090 100644
+index 44d6a7bc1e9d34d2b91f92c784273ae62d20567b..500d3cb182decf4188a6aa6bb0c5c837f7e46897 100644
 --- a/app/src/main/kotlin/org/fossify/clock/activities/MainActivity.kt
 +++ b/app/src/main/kotlin/org/fossify/clock/activities/MainActivity.kt
 @@ -8,7 +8,6 @@ import android.graphics.drawable.LayerDrawable
@@ -86,7 +95,7 @@ index 44d6a7bc1e9d34d2b91f92c784273ae62d20567b..33e9f2d8fe2a113effeb0aa551bed6a3
          storeStateVariables()
          initFragments()
          setupTabs()
-+        binding.applyMatteStyle()
++        binding.applyMatteStyle(this)
          updateWidgets()
          migrateFirstDayOfWeek()
          ensureBackgroundThread {

@@ -1,6 +1,6 @@
 # Fossify matte
 
-Nieoficjalne wersje aplikacji [Fossify](https://github.com/FossifyOrg) w stylu matte-black. Wszystkie wyglądają jak okna fzf i Neovima: płaskie czarne tło, zakładki u góry, treść w cienkiej zaokrąglonej ramce z pomarańczowym tytułem, a na dole szukanie ze znakiem `❯` i klawisze z obrysem. Projekt nie jest związany z zespołem Fossify.
+Nieoficjalne wersje aplikacji [Fossify](https://github.com/FossifyOrg) w stylu matte-black. Wszystkie wyglądają jak okna fzf i Neovima: płaskie czarne tło, treść w cienkiej zaokrąglonej ramce z pomarańczowym tytułem, a na dole szukanie ze znakiem `❯`. Układ jest taki jak w launcherze: zakładki i akcje to napisy na linii ramki. Interfejs jest tylko po angielsku, także na polskim telefonie. Projekt nie jest związany z zespołem Fossify.
 
 | Aplikacja | Katalog | Identyfikator |
 |---|---|---|
@@ -45,7 +45,7 @@ Jeśli któryś krok się nie uda, wydania nie ma, a GitHub wysyła maila. Na te
 
 ## Zasoby innych aplikacji w Menedżerze plików
 
-Zakładka „zasoby” otwiera pliki Nextclouda, Termuksa i innych aplikacji, które udostępniają je systemowi (Storage Access Framework). Android wymaga, żeby każdy folder raz wskazać w oknie systemowym; potem zostaje na liście. Kod: `ResourcesActivity`, `ResourcesAdapter`, `DocumentTrees`.
+Zakładka `resources` otwiera pliki Nextclouda, Termuksa i innych aplikacji, które udostępniają je systemowi (Storage Access Framework). Android wymaga, żeby każdy folder raz wskazać w oknie systemowym; potem zostaje na liście. Kod: `ResourcesActivity`, `ResourcesAdapter`, `DocumentTrees`.
 
 ## Obtainium na telefonie
 
